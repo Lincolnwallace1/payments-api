@@ -21,7 +21,8 @@
     "test:integration": "jest tests/integration --runInBand",
     "test:sandbox": "jest tests/e2e-sandbox --runInBand",
     "seed": "tsx --env-file-if-exists=.env src/scripts/seed.ts",
-    "seed:prod": "node dist/scripts/seed.js"
+    "seed:prod": "node dist/scripts/seed.js",
+    "webhook:send": "tsx --env-file-if-exists=.env src/scripts/send-webhook.ts"
   },
   "repository": {
     "type": "git",

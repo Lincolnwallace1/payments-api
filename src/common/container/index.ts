@@ -6,6 +6,7 @@ import UserContainer from '@modules/user/container';
 import ProductContainer from '@modules/product/container';
 import OrderContainer from '@modules/order/container';
 import PaymentContainer from '@modules/payment/container';
+import WebhookContainer from '@modules/webhook/container';
 import { IPaymentGatewayProvider } from '@common/providers/PaymentGatewayProvider/IPaymentGatewayProvider';
 import JuntosSeFazProvider from '@common/providers/PaymentGatewayProvider/implementation/JuntosSeFazProvider';
 import { IQueueProvider } from '@common/providers/QueueProvider/IQueueProvider';
@@ -20,7 +21,14 @@ const ProviderModule = new ContainerModule(({ bind }) => {
 
 // autobind: services (@injectable) sao resolvidos direto pela propria classe, sem binding explicito
 const AppContainer = new Container({ autobind: true });
-AppContainer.load(ProviderModule, UserContainer, ProductContainer, OrderContainer, PaymentContainer);
+AppContainer.load(
+  ProviderModule,
+  UserContainer,
+  ProductContainer,
+  OrderContainer,
+  PaymentContainer,
+  WebhookContainer,
+);
 
 export { Types };
 export default AppContainer;
