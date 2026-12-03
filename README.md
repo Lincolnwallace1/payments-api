@@ -370,7 +370,11 @@ Os testes revelaram um problema real de esgotamento do pool de conexões do Post
 | Testes | escrita dos testes unitários, de integração e do cenário de estresse (k6) |
 | Documentação | OpenAPI e rascunho deste README |
 
-**Decisões que tomei e direcionei:** domínio da aplicação; escolha do gateway; arquitetura modular com casos de uso e injeção de dependência; processamento assíncrono com RabbitMQ e testes de estresse; uso do Node 26 e do pnpm; e a funcionalidade de health check do gateway com o job que reprocessa pagamentos quando o gateway volta.
+**Decisões que tomei e direcionei:** as tomadas de decisão do projeto foram minhas. A IA executou a partir das minhas definições.
+- **Arquitetura:** organização modular com casos de uso, repositórios por interface e injeção de dependência; separação entre API e worker.
+- **Trade-off do uso de filas:** processar os pagamentos de forma assíncrona com RabbitMQ (resposta 202 e consulta de status) em vez de chamar o gateway dentro da requisição, priorizando estabilidade e escala; e validar essa escolha com testes de estresse.
+- **Ajustes nos casos de uso:** revisão e ajuste das regras de negócio e dos cenários durante o desenvolvimento.
+- **Demais escolhas:** domínio da aplicação, gateway, Node 26 e pnpm, e a funcionalidade de health check do gateway com o job que reprocessa os pagamentos quando ele volta.
 
 **Como o código foi revisado, validado e testado:**
 - cada funcionalidade foi executada manualmente contra a API rodando e **contra o sandbox real** antes do commit (cenários de sucesso e de erro: token inválido, gateway fora do ar, valores inválidos);
