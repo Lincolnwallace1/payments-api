@@ -1,3 +1,4 @@
+import { JsonObject } from '@common/infra/typeorm/JsonObject';
 export type GatewayPaymentStatus =
   | 'pending'
   | 'approved'
@@ -18,15 +19,15 @@ export interface ICreateGatewayPaymentInput {
   method: 'pix';
   description?: string;
   simulate?: GatewaySimulation; // o sandbox usa o campo status do body para simular o resultado
-  metadata?: Record<string, unknown>;
+  metadata?: JsonObject;
 }
 
 // dados de cada chamada, persistidos em gateway_attempts
 export interface IGatewayCallInfo {
   httpStatus: number | null;
   durationMs: number;
-  requestBody: Record<string, unknown> | null;
-  responseBody: Record<string, unknown> | null;
+  requestBody: JsonObject | null;
+  responseBody: JsonObject | null;
 }
 
 export interface IGatewayPayment {

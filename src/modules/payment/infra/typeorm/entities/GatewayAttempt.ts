@@ -1,4 +1,13 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { JsonObject } from '@common/infra/typeorm/JsonObject';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { GatewayOperation } from '@modules/payment/domain/PaymentStatus';
 import Payment from './Payment';
 
@@ -32,10 +41,10 @@ class GatewayAttempt {
   durationMs: number;
 
   @Column({ name: 'request_body', type: 'jsonb', nullable: true })
-  requestBody: Record<string, unknown> | null;
+  requestBody: JsonObject | null;
 
   @Column({ name: 'response_body', type: 'jsonb', nullable: true })
-  responseBody: Record<string, unknown> | null;
+  responseBody: JsonObject | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

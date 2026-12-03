@@ -1,3 +1,4 @@
+import { JsonObject } from '@common/infra/typeorm/JsonObject';
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 export enum WebhookEventStatus {
@@ -24,7 +25,7 @@ class WebhookEvent {
   eventType: string;
 
   @Column({ type: 'jsonb' })
-  payload: Record<string, unknown>;
+  payload: JsonObject;
 
   @Column({
     type: 'enum',

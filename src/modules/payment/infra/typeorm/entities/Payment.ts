@@ -1,3 +1,4 @@
+import { JsonObject } from '@common/infra/typeorm/JsonObject';
 import {
   Check,
   Column,
@@ -85,7 +86,7 @@ class Payment {
   version: number;
 
   @Column({ type: 'jsonb', default: () => `'{}'` })
-  metadata: Record<string, unknown>;
+  metadata: JsonObject;
 
   @Column({ name: 'processed_at', type: 'timestamptz', nullable: true })
   processedAt: Date | null;

@@ -1,4 +1,13 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { JsonObject } from '@common/infra/typeorm/JsonObject';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { PaymentEventSource, PaymentStatus } from '@modules/payment/domain/PaymentStatus';
 import Payment from './Payment';
 
@@ -16,7 +25,13 @@ class PaymentEvent {
   @JoinColumn({ name: 'payment_id', foreignKeyConstraintName: 'fk_payment_events_payment' })
   payment_: Payment;
 
-  @Column({ name: 'from_status', type: 'enum', enum: PaymentStatus, enumName: 'payment_status', nullable: true })
+  @Column({
+    name: 'from_status',
+    type: 'enum',
+    enum: PaymentStatus,
+    enumName: 'payment_status',
+    nullable: true,
+  })
   fromStatus: PaymentStatus | null;
 
   @Column({ name: 'to_status', type: 'enum', enum: PaymentStatus, enumName: 'payment_status' })
@@ -29,7 +44,7 @@ class PaymentEvent {
   reason: string | null;
 
   @Column({ type: 'jsonb', nullable: true })
-  payload: Record<string, unknown> | null;
+  payload: JsonObject | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
