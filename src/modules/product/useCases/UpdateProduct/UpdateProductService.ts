@@ -10,7 +10,13 @@ import { UpdateProductSchema } from './UpdateProductSchema';
 class UpdateProductService {
   constructor(@inject(Types.ProductRepository) private readonly productRepository: IProductRepository) {}
 
-  public async execute({ id, data }: { id: string; data: z.infer<typeof UpdateProductSchema> }): Promise<Product> {
+  public async execute({
+    id,
+    data,
+  }: {
+    id: string;
+    data: z.infer<typeof UpdateProductSchema>;
+  }): Promise<Product> {
     const product = await this.productRepository.findById(id);
     if (!product) throw new AppError(Errors.PRODUCT_NOT_FOUND);
     return this.productRepository.update(product, data);

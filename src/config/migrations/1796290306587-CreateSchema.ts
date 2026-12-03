@@ -6,7 +6,9 @@ export class CreateSchema1796290306587 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // ---------- enums ----------
     await queryRunner.query(`CREATE TYPE "user_role" AS ENUM ('customer', 'admin')`);
-    await queryRunner.query(`CREATE TYPE "order_status" AS ENUM ('pending_payment', 'paid', 'cancelled', 'refunded')`);
+    await queryRunner.query(
+      `CREATE TYPE "order_status" AS ENUM ('pending_payment', 'paid', 'cancelled', 'refunded')`,
+    );
     await queryRunner.query(`CREATE TYPE "payment_method" AS ENUM ('pix')`);
     await queryRunner.query(
       `CREATE TYPE "payment_status" AS ENUM ('created', 'processing', 'pending', 'approved', 'declined', 'failed', 'cancelled', 'expired', 'refunded')`,
@@ -120,8 +122,12 @@ export class CreateSchema1796290306587 implements MigrationInterface {
     await queryRunner.query(
       `CREATE UNIQUE INDEX "uq_payments_active_per_order" ON "payments" ("order_id") WHERE "status" IN ('created', 'processing', 'pending', 'approved')`,
     );
-    await queryRunner.query(`CREATE INDEX "idx_payments_status_created" ON "payments" ("status", "created_at")`);
-    await queryRunner.query(`CREATE INDEX "idx_payments_user_created" ON "payments" ("user_id", "created_at")`);
+    await queryRunner.query(
+      `CREATE INDEX "idx_payments_status_created" ON "payments" ("status", "created_at")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "idx_payments_user_created" ON "payments" ("user_id", "created_at")`,
+    );
 
     // ---------- payment_events (historico) ----------
     await queryRunner.query(`
@@ -157,7 +163,9 @@ export class CreateSchema1796290306587 implements MigrationInterface {
         CONSTRAINT "pk_gateway_attempts" PRIMARY KEY ("id"),
         CONSTRAINT "fk_gateway_attempts_payment" FOREIGN KEY ("payment_id") REFERENCES "payments" ("id") ON DELETE CASCADE
       )`);
-    await queryRunner.query(`CREATE INDEX "idx_gateway_attempts_payment" ON "gateway_attempts" ("payment_id")`);
+    await queryRunner.query(
+      `CREATE INDEX "idx_gateway_attempts_payment" ON "gateway_attempts" ("payment_id")`,
+    );
 
     // ---------- webhook_events ----------
     await queryRunner.query(`

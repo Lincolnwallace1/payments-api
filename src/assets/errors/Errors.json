@@ -1,32 +1,147 @@
 {
-  "NOT_MAPPED_ERROR": { "code": "NOT_MAPPED_ERROR", "status": 500, "title": "Erro interno", "detail": "Ocorreu um erro inesperado." },
-  "VALIDATION_ERROR": { "code": "VALIDATION_ERROR", "status": 400, "title": "Dados invalidos", "detail": "Um ou mais campos sao invalidos." },
-  "ROUTE_NOT_FOUND": { "code": "ROUTE_NOT_FOUND", "status": 404, "title": "Rota nao encontrada", "detail": "O endpoint solicitado nao existe." },
-  "MALFORMED_JSON": { "code": "MALFORMED_JSON", "status": 400, "title": "JSON invalido", "detail": "O corpo da requisicao nao e um JSON valido." },
-  "PAYLOAD_TOO_LARGE": { "code": "PAYLOAD_TOO_LARGE", "status": 413, "title": "Corpo muito grande", "detail": "O corpo da requisicao excede o limite permitido." },
-  "TOO_MANY_REQUESTS": { "code": "TOO_MANY_REQUESTS", "status": 429, "title": "Muitas requisicoes", "detail": "Limite de requisicoes excedido. Tente novamente mais tarde." },
+  "NOT_MAPPED_ERROR": {
+    "code": "NOT_MAPPED_ERROR",
+    "status": 500,
+    "title": "Erro interno",
+    "detail": "Ocorreu um erro inesperado."
+  },
+  "VALIDATION_ERROR": {
+    "code": "VALIDATION_ERROR",
+    "status": 400,
+    "title": "Dados invalidos",
+    "detail": "Um ou mais campos sao invalidos."
+  },
+  "ROUTE_NOT_FOUND": {
+    "code": "ROUTE_NOT_FOUND",
+    "status": 404,
+    "title": "Rota nao encontrada",
+    "detail": "O endpoint solicitado nao existe."
+  },
+  "MALFORMED_JSON": {
+    "code": "MALFORMED_JSON",
+    "status": 400,
+    "title": "JSON invalido",
+    "detail": "O corpo da requisicao nao e um JSON valido."
+  },
+  "PAYLOAD_TOO_LARGE": {
+    "code": "PAYLOAD_TOO_LARGE",
+    "status": 413,
+    "title": "Corpo muito grande",
+    "detail": "O corpo da requisicao excede o limite permitido."
+  },
+  "TOO_MANY_REQUESTS": {
+    "code": "TOO_MANY_REQUESTS",
+    "status": 429,
+    "title": "Muitas requisicoes",
+    "detail": "Limite de requisicoes excedido. Tente novamente mais tarde."
+  },
 
-  "AUTH_TOKEN_MISSING": { "code": "AUTH_TOKEN_MISSING", "status": 401, "title": "Nao autenticado", "detail": "Informe o header Authorization: Bearer <token>." },
-  "AUTH_TOKEN_INVALID": { "code": "AUTH_TOKEN_INVALID", "status": 401, "title": "Token invalido", "detail": "Token ausente, invalido ou expirado." },
-  "AUTH_INVALID_CREDENTIALS": { "code": "AUTH_INVALID_CREDENTIALS", "status": 401, "title": "Credenciais invalidas", "detail": "Email ou senha incorretos." },
-  "AUTH_FORBIDDEN": { "code": "AUTH_FORBIDDEN", "status": 403, "title": "Acesso negado", "detail": "Voce nao tem permissao para este recurso." },
+  "AUTH_TOKEN_MISSING": {
+    "code": "AUTH_TOKEN_MISSING",
+    "status": 401,
+    "title": "Nao autenticado",
+    "detail": "Informe o header Authorization: Bearer <token>."
+  },
+  "AUTH_TOKEN_INVALID": {
+    "code": "AUTH_TOKEN_INVALID",
+    "status": 401,
+    "title": "Token invalido",
+    "detail": "Token ausente, invalido ou expirado."
+  },
+  "AUTH_INVALID_CREDENTIALS": {
+    "code": "AUTH_INVALID_CREDENTIALS",
+    "status": 401,
+    "title": "Credenciais invalidas",
+    "detail": "Email ou senha incorretos."
+  },
+  "AUTH_FORBIDDEN": {
+    "code": "AUTH_FORBIDDEN",
+    "status": 403,
+    "title": "Acesso negado",
+    "detail": "Voce nao tem permissao para este recurso."
+  },
 
-  "USER_EMAIL_IN_USE": { "code": "USER_EMAIL_IN_USE", "status": 409, "title": "Email em uso", "detail": "Ja existe um usuario com este email." },
+  "USER_EMAIL_IN_USE": {
+    "code": "USER_EMAIL_IN_USE",
+    "status": 409,
+    "title": "Email em uso",
+    "detail": "Ja existe um usuario com este email."
+  },
 
-  "PRODUCT_NOT_FOUND": { "code": "PRODUCT_NOT_FOUND", "status": 404, "title": "Produto nao encontrado", "detail": "O produto informado nao existe." },
-  "PRODUCT_INACTIVE": { "code": "PRODUCT_INACTIVE", "status": 422, "title": "Produto inativo", "detail": "O produto informado nao esta disponivel para venda." },
+  "PRODUCT_NOT_FOUND": {
+    "code": "PRODUCT_NOT_FOUND",
+    "status": 404,
+    "title": "Produto nao encontrado",
+    "detail": "O produto informado nao existe."
+  },
+  "PRODUCT_INACTIVE": {
+    "code": "PRODUCT_INACTIVE",
+    "status": 422,
+    "title": "Produto inativo",
+    "detail": "O produto informado nao esta disponivel para venda."
+  },
 
-  "ORDER_NOT_FOUND": { "code": "ORDER_NOT_FOUND", "status": 404, "title": "Pedido nao encontrado", "detail": "O pedido informado nao existe." },
-  "ORDER_NOT_PAYABLE": { "code": "ORDER_NOT_PAYABLE", "status": 422, "title": "Pedido nao pagavel", "detail": "O pedido nao esta aguardando pagamento." },
+  "ORDER_NOT_FOUND": {
+    "code": "ORDER_NOT_FOUND",
+    "status": 404,
+    "title": "Pedido nao encontrado",
+    "detail": "O pedido informado nao existe."
+  },
+  "ORDER_NOT_PAYABLE": {
+    "code": "ORDER_NOT_PAYABLE",
+    "status": 422,
+    "title": "Pedido nao pagavel",
+    "detail": "O pedido nao esta aguardando pagamento."
+  },
 
-  "PAYMENT_NOT_FOUND": { "code": "PAYMENT_NOT_FOUND", "status": 404, "title": "Pagamento nao encontrado", "detail": "O pagamento informado nao existe." },
-  "PAYMENT_ALREADY_ACTIVE": { "code": "PAYMENT_ALREADY_ACTIVE", "status": 409, "title": "Pagamento em andamento", "detail": "Ja existe um pagamento ativo ou aprovado para este pedido." },
-  "PAYMENT_IDEMPOTENCY_CONFLICT": { "code": "PAYMENT_IDEMPOTENCY_CONFLICT", "status": 409, "title": "Conflito de idempotencia", "detail": "A Idempotency-Key ja foi usada com um corpo diferente." },
-  "PAYMENT_INVALID_TRANSITION": { "code": "PAYMENT_INVALID_TRANSITION", "status": 409, "title": "Transicao invalida", "detail": "O pagamento nao pode ir para o estado solicitado a partir do estado atual." },
-  "PAYMENT_CONCURRENT_UPDATE": { "code": "PAYMENT_CONCURRENT_UPDATE", "status": 409, "title": "Atualizacao concorrente", "detail": "O pagamento foi alterado por outro processo. Tente novamente." },
+  "PAYMENT_NOT_FOUND": {
+    "code": "PAYMENT_NOT_FOUND",
+    "status": 404,
+    "title": "Pagamento nao encontrado",
+    "detail": "O pagamento informado nao existe."
+  },
+  "PAYMENT_ALREADY_ACTIVE": {
+    "code": "PAYMENT_ALREADY_ACTIVE",
+    "status": 409,
+    "title": "Pagamento em andamento",
+    "detail": "Ja existe um pagamento ativo ou aprovado para este pedido."
+  },
+  "PAYMENT_IDEMPOTENCY_CONFLICT": {
+    "code": "PAYMENT_IDEMPOTENCY_CONFLICT",
+    "status": 409,
+    "title": "Conflito de idempotencia",
+    "detail": "A Idempotency-Key ja foi usada com um corpo diferente."
+  },
+  "PAYMENT_INVALID_TRANSITION": {
+    "code": "PAYMENT_INVALID_TRANSITION",
+    "status": 409,
+    "title": "Transicao invalida",
+    "detail": "O pagamento nao pode ir para o estado solicitado a partir do estado atual."
+  },
+  "PAYMENT_CONCURRENT_UPDATE": {
+    "code": "PAYMENT_CONCURRENT_UPDATE",
+    "status": 409,
+    "title": "Atualizacao concorrente",
+    "detail": "O pagamento foi alterado por outro processo. Tente novamente."
+  },
 
-  "GATEWAY_UNAVAILABLE": { "code": "GATEWAY_UNAVAILABLE", "status": 502, "title": "Gateway indisponivel", "detail": "O gateway de pagamento nao respondeu corretamente." },
-  "GATEWAY_REJECTED": { "code": "GATEWAY_REJECTED", "status": 502, "title": "Gateway recusou a operacao", "detail": "O gateway de pagamento recusou a operacao." },
+  "GATEWAY_UNAVAILABLE": {
+    "code": "GATEWAY_UNAVAILABLE",
+    "status": 502,
+    "title": "Gateway indisponivel",
+    "detail": "O gateway de pagamento nao respondeu corretamente."
+  },
+  "GATEWAY_REJECTED": {
+    "code": "GATEWAY_REJECTED",
+    "status": 502,
+    "title": "Gateway recusou a operacao",
+    "detail": "O gateway de pagamento recusou a operacao."
+  },
 
-  "WEBHOOK_INVALID_SIGNATURE": { "code": "WEBHOOK_INVALID_SIGNATURE", "status": 401, "title": "Assinatura invalida", "detail": "A assinatura do webhook e invalida ou expirou." }
+  "WEBHOOK_INVALID_SIGNATURE": {
+    "code": "WEBHOOK_INVALID_SIGNATURE",
+    "status": 401,
+    "title": "Assinatura invalida",
+    "detail": "A assinatura do webhook e invalida ou expirou."
+  }
 }

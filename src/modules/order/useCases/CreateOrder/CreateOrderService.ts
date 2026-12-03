@@ -34,7 +34,12 @@ class CreateOrderService {
         const product = byId.get(productId);
         if (!product) throw new AppError({ ...Errors.PRODUCT_NOT_FOUND, field: productId });
         if (!product.active) throw new AppError({ ...Errors.PRODUCT_INACTIVE, field: productId });
-        return { productId, quantity, unitPriceCents: product.priceCents, totalCents: product.priceCents * quantity };
+        return {
+          productId,
+          quantity,
+          unitPriceCents: product.priceCents,
+          totalCents: product.priceCents * quantity,
+        };
       });
 
       const totalCents = items.reduce((sum, i) => sum + i.totalCents, 0);

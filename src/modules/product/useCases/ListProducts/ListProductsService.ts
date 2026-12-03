@@ -11,7 +11,11 @@ class ListProductsService {
   constructor(@inject(Types.ProductRepository) private readonly productRepository: IProductRepository) {}
 
   // vitrine publica: somente produtos ativos
-  public async execute({ query }: { query: z.infer<typeof ListProductsSchema> }): Promise<IPaginated<Product>> {
+  public async execute({
+    query,
+  }: {
+    query: z.infer<typeof ListProductsSchema>;
+  }): Promise<IPaginated<Product>> {
     const [records, total] = await this.productRepository.list({ ...query, active: true });
     return BuildPagination(records, total, query);
   }

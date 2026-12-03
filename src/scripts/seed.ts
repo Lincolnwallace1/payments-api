@@ -10,7 +10,11 @@ const PRODUCTS = [
   { name: 'E-book: Node.js na Pratica', description: 'E-book em PDF com 320 paginas.', priceCents: 4990 },
   { name: 'Curso: APIs REST com TypeScript', description: 'Curso em video, 12 horas.', priceCents: 19990 },
   { name: 'Template: Dashboard Admin', description: 'Template Figma + React.', priceCents: 8900 },
-  { name: 'Licenca: Plugin de Relatorios (1 ano)', description: 'Chave de licenca anual.', priceCents: 29900 },
+  {
+    name: 'Licenca: Plugin de Relatorios (1 ano)',
+    description: 'Chave de licenca anual.',
+    priceCents: 29900,
+  },
 ];
 
 // seed idempotente: pode ser executado varias vezes sem duplicar dados

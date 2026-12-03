@@ -2,7 +2,11 @@ import { inject, injectable } from 'inversify';
 import { EntityManager } from 'typeorm';
 import Types from '@common/container/types';
 import { IDatabaseProvider } from '@common/providers/DatabaseProvider/IDatabaseProvider';
-import { ICreateOrderDTO, IListOrdersFilter, IOrderRepository } from '@modules/order/repositories/IOrderRepository';
+import {
+  ICreateOrderDTO,
+  IListOrdersFilter,
+  IOrderRepository,
+} from '@modules/order/repositories/IOrderRepository';
 import Order, { OrderStatus } from '../entities/Order';
 
 @injectable()
@@ -20,7 +24,11 @@ class OrderRepository implements IOrderRepository {
 
   findById(
     id: string,
-    { withItems = false, manager, lock = false }: { withItems?: boolean; manager?: EntityManager; lock?: boolean } = {},
+    {
+      withItems = false,
+      manager,
+      lock = false,
+    }: { withItems?: boolean; manager?: EntityManager; lock?: boolean } = {},
   ): Promise<Order | null> {
     const qb = this.repo(manager).createQueryBuilder('o').where('o.id = :id', { id });
     if (withItems) qb.leftJoinAndSelect('o.items', 'items');

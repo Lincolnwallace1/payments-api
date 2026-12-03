@@ -12,7 +12,11 @@ export interface IPaginated<T> {
   metadata: { offset: number; limit: number; items: number; total: number };
 }
 
-export const BuildPagination = <T>(records: T[], total: number, { offset, limit }: IPagination): IPaginated<T> => ({
+export const BuildPagination = <T>(
+  records: T[],
+  total: number,
+  { offset, limit }: IPagination,
+): IPaginated<T> => ({
   records,
   metadata: { offset, limit, items: records.length, total },
 });

@@ -68,7 +68,12 @@ class JuntosSeFazProvider implements IPaymentGatewayProvider {
       const durationMs = Math.round(performance.now() - start);
       const code = isAxiosError(err) ? (err.code ?? 'NETWORK_ERROR') : 'NETWORK_ERROR';
       Logger.warn('gateway_network_error', { provider: this.name, path, code, durationMs });
-      throw new GatewayError('retryable', code, { httpStatus: null, durationMs, requestBody: body, responseBody: null });
+      throw new GatewayError('retryable', code, {
+        httpStatus: null,
+        durationMs,
+        requestBody: body,
+        responseBody: null,
+      });
     }
 
     const durationMs = Math.round(performance.now() - start);

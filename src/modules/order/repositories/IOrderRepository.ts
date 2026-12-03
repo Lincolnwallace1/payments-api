@@ -16,7 +16,10 @@ export interface IListOrdersFilter extends IPagination {
 
 export interface IOrderRepository {
   create(data: ICreateOrderDTO, manager?: EntityManager): Promise<Order>;
-  findById(id: string, options?: { withItems?: boolean; manager?: EntityManager; lock?: boolean }): Promise<Order | null>;
+  findById(
+    id: string,
+    options?: { withItems?: boolean; manager?: EntityManager; lock?: boolean },
+  ): Promise<Order | null>;
   list(filter: IListOrdersFilter): Promise<[Order[], number]>;
   updateStatus(id: string, status: OrderStatus, manager?: EntityManager): Promise<void>;
 }

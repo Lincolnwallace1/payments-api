@@ -34,7 +34,8 @@ class LoginService {
       throw new AppError(Errors.AUTH_INVALID_CREDENTIALS);
     }
 
-    if (!(await argon2.verify(user.passwordHash, data.password))) throw new AppError(Errors.AUTH_INVALID_CREDENTIALS);
+    if (!(await argon2.verify(user.passwordHash, data.password)))
+      throw new AppError(Errors.AUTH_INVALID_CREDENTIALS);
 
     const accessToken = jwt.sign({ role: user.role }, Config.auth.jwtSecret, {
       algorithm: 'HS256',
