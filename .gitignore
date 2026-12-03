@@ -1,0 +1,12 @@
+node_modules/
+/dist/
+/coverage/
+/logs/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode/*
+!.vscode/launch.json
+stress/results/
