@@ -7,14 +7,36 @@ import WebhookRoutes from '@modules/webhook/infra/http/routes/WebhookRoutes';
 import AuthRoutes from '@modules/auth/infra/http/routes/AuthRoutes';
 import { IDatabaseProvider } from '@common/providers/DatabaseProvider/IDatabaseProvider';
 import { IQueueProvider } from '@common/providers/QueueProvider/IQueueProvider';
+import GatewayHealthService from '@common/providers/PaymentGatewayProvider/GatewayHealthService';
 
 const v1 = Router();
 
 v1.get('/health', async (_req, res) => {
-  const database = await AppContainer.get<IDatabaseProvider>(Types.DatabaseProvider).ping();
+  const [database, gateway] = await Promise.all([
+    AppContainer.get<IDatabaseProvider>(Types.DatabaseProvider).ping(),
+    AppContainer.get(GatewayHealthService).check(),
+  ]);
   const queue = AppContainer.get<IQueueProvider>(Types.QueueProvider).ping();
-  const healthy = database && queue;
-  res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : 'degraded', checks: { database, queue } });
+
+  // banco e fila sao essenciais (503). Com o gateway fora a API segue aceitando pagamentos:
+  // eles ficam estacionados e sao reprocessados quando o gateway volta (status degraded, HTTP 200)
+  const essential = database && queue;
+  const status = !essential ? 'down' : gateway.healthy ? 'ok' : 'degraded';
+  res.status(essential ? 200 : 503).json({
+    status,
+    checks: {
+      database: { status: database ? 'up' : 'down' },
+      queue: { status: queue ? 'up' : 'down' },
+      gateway: {
+        status: gateway.healthy ? 'up' : 'down',
+        provider: 'juntosefaz',
+        latencyMs: gateway.latencyMs,
+        httpStatus: gateway.httpStatus,
+        error: gateway.error,
+        checkedAt: gateway.checkedAt,
+      },
+    },
+  });
 });
 
 v1.use('/auth', AuthRoutes);

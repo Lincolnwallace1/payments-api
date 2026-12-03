@@ -26,6 +26,10 @@ const parsed = ConfigSchema.safeParse({
     rateLimitPerMin: env.GATEWAY_RATE_LIMIT_PER_MIN,
     maxAttempts: env.GATEWAY_MAX_ATTEMPTS,
     retryBaseDelayMs: env.GATEWAY_RETRY_BASE_DELAY_MS,
+    healthTtlMs: env.GATEWAY_HEALTH_TTL_MS,
+    healthTimeoutMs: env.GATEWAY_HEALTH_TIMEOUT_MS,
+    recoveryIntervalMs: env.GATEWAY_RECOVERY_INTERVAL_MS,
+    parkMaxAgeMs: env.GATEWAY_PARK_MAX_AGE_MS,
   },
   webhook: { secret: env.WEBHOOK_SECRET, toleranceSeconds: env.WEBHOOK_TOLERANCE_SECONDS },
   worker: {

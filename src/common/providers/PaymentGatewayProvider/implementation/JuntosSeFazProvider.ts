@@ -6,6 +6,7 @@ import GatewayError from '../GatewayError';
 import {
   GatewayPaymentStatus,
   ICreateGatewayPaymentInput,
+  IGatewayHealth,
   IGatewayPayment,
   IPaymentGatewayProvider,
 } from '../IPaymentGatewayProvider';
@@ -31,6 +32,33 @@ class JuntosSeFazProvider implements IPaymentGatewayProvider {
       // tratamos todos os status manualmente
       validateStatus: () => true,
     });
+  }
+
+  // o gateway nao expoe /health autenticado: uma listagem barata valida conectividade e credencial
+  async healthCheck(): Promise<IGatewayHealth> {
+    const start = performance.now();
+    try {
+      const res = await this.http.get('/payments', {
+        params: { reference: 'healthcheck' },
+        timeout: Config.gateway.healthTimeoutMs,
+      });
+      const healthy = res.status >= 200 && res.status < 300;
+      return {
+        healthy,
+        latencyMs: Math.round(performance.now() - start),
+        httpStatus: res.status,
+        error: healthy ? null : ((res.data as { error?: string })?.error ?? `HTTP_${res.status}`),
+        checkedAt: new Date(),
+      };
+    } catch (err) {
+      return {
+        healthy: false,
+        latencyMs: Math.round(performance.now() - start),
+        httpStatus: null,
+        error: isAxiosError(err) ? (err.code ?? 'NETWORK_ERROR') : 'NETWORK_ERROR',
+        checkedAt: new Date(),
+      };
+    }
   }
 
   createPayment(input: ICreateGatewayPaymentInput): Promise<IGatewayPayment> {

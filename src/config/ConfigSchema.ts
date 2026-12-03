@@ -47,6 +47,10 @@ const ConfigSchema = z.object({
     rateLimitPerMin: int(110),
     maxAttempts: int(5),
     retryBaseDelayMs: int(2000),
+    healthTtlMs: int(30000),
+    healthTimeoutMs: int(3000),
+    recoveryIntervalMs: int(30000),
+    parkMaxAgeMs: int(86_400_000),
   }),
   webhook: z.object({
     secret: z.string().min(32, 'WEBHOOK_SECRET deve ter pelo menos 32 caracteres'),

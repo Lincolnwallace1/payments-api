@@ -37,8 +37,17 @@ export interface IGatewayPayment {
   call: IGatewayCallInfo;
 }
 
+export interface IGatewayHealth {
+  healthy: boolean;
+  latencyMs: number;
+  httpStatus: number | null;
+  error: string | null;
+  checkedAt: Date;
+}
+
 export interface IPaymentGatewayProvider {
   readonly name: string;
+  healthCheck(): Promise<IGatewayHealth>;
   createPayment(input: ICreateGatewayPaymentInput): Promise<IGatewayPayment>;
   cancelPayment(gatewayPaymentId: string): Promise<IGatewayPayment>;
   refundPayment(gatewayPaymentId: string): Promise<IGatewayPayment>;
