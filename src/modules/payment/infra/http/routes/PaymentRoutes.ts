@@ -9,5 +9,7 @@ PaymentRouter.use(AuthenticationMiddleware());
 PaymentRouter.post('/', paymentController.create);
 PaymentRouter.get('/', paymentController.list);
 PaymentRouter.get('/:id', paymentController.get);
+PaymentRouter.post('/:id/cancel', paymentController.cancel);
+PaymentRouter.post('/:id/refund', AuthenticationMiddleware('ADMIN'), paymentController.refund);
 
 export default PaymentRouter;

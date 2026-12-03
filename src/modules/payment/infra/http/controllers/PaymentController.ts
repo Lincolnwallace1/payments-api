@@ -14,6 +14,8 @@ import {
 } from '@modules/payment/useCases/CreatePayment';
 import { GetPaymentService } from '@modules/payment/useCases/GetPayment';
 import { ListPaymentsSchema, ListPaymentsService } from '@modules/payment/useCases/ListPayments';
+import { CancelPaymentService, PaymentActionSchema } from '@modules/payment/useCases/CancelPayment';
+import { RefundPaymentService } from '@modules/payment/useCases/RefundPayment';
 
 class PaymentController {
   async create(req: Request, res: Response) {
@@ -47,6 +49,20 @@ class PaymentController {
     const query = await parse(ListPaymentsSchema.parseAsync(req.query));
     const page = await AppContainer.get(ListPaymentsService).execute({ auth: req.auth!, query });
     res.json({ ...page, records: page.records.map(toPaymentResponse) });
+  }
+
+  async cancel(req: Request, res: Response) {
+    const { id } = await parse(IdParamSchema.parseAsync(req.params));
+    const { reason } = await parse(PaymentActionSchema.parseAsync(req.body ?? {}));
+    const payment = await AppContainer.get(CancelPaymentService).execute({ id, auth: req.auth!, reason });
+    res.json(toPaymentResponse(payment));
+  }
+
+  async refund(req: Request, res: Response) {
+    const { id } = await parse(IdParamSchema.parseAsync(req.params));
+    const { reason } = await parse(PaymentActionSchema.parseAsync(req.body ?? {}));
+    const payment = await AppContainer.get(RefundPaymentService).execute({ id, reason });
+    res.json(toPaymentResponse(payment));
   }
 }
 
