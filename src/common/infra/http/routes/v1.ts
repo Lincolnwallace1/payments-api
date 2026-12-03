@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import AppContainer, { Types } from '@common/container';
+import ProductRoutes from '@modules/product/infra/http/routes/ProductRoutes';
 import AuthRoutes from '@modules/auth/infra/http/routes/AuthRoutes';
 import { IDatabaseProvider } from '@common/providers/DatabaseProvider/IDatabaseProvider';
 
@@ -12,5 +13,6 @@ v1.get('/health', async (_req, res) => {
 });
 
 v1.use('/auth', AuthRoutes);
+v1.use('/products', ProductRoutes);
 
 export default v1;

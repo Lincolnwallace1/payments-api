@@ -19,7 +19,9 @@
     "test": "jest",
     "test:unit": "jest tests/unit",
     "test:integration": "jest tests/integration --runInBand",
-    "test:sandbox": "jest tests/e2e-sandbox --runInBand"
+    "test:sandbox": "jest tests/e2e-sandbox --runInBand",
+    "seed": "tsx --env-file-if-exists=.env src/scripts/seed.ts",
+    "seed:prod": "node dist/scripts/seed.js"
   },
   "repository": {
     "type": "git",
