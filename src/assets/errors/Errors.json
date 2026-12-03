@@ -35,7 +35,6 @@
     "title": "Muitas requisicoes",
     "detail": "Limite de requisicoes excedido. Tente novamente mais tarde."
   },
-
   "AUTH_TOKEN_MISSING": {
     "code": "AUTH_TOKEN_MISSING",
     "status": 401,
@@ -60,14 +59,12 @@
     "title": "Acesso negado",
     "detail": "Voce nao tem permissao para este recurso."
   },
-
   "USER_EMAIL_IN_USE": {
     "code": "USER_EMAIL_IN_USE",
     "status": 409,
     "title": "Email em uso",
     "detail": "Ja existe um usuario com este email."
   },
-
   "PRODUCT_NOT_FOUND": {
     "code": "PRODUCT_NOT_FOUND",
     "status": 404,
@@ -80,7 +77,6 @@
     "title": "Produto inativo",
     "detail": "O produto informado nao esta disponivel para venda."
   },
-
   "ORDER_NOT_FOUND": {
     "code": "ORDER_NOT_FOUND",
     "status": 404,
@@ -93,7 +89,12 @@
     "title": "Pedido nao pagavel",
     "detail": "O pedido nao esta aguardando pagamento."
   },
-
+  "ORDER_TOTAL_TOO_LARGE": {
+    "code": "ORDER_TOTAL_TOO_LARGE",
+    "status": 422,
+    "title": "Valor do pedido acima do limite",
+    "detail": "O total do pedido excede o limite permitido por transacao."
+  },
   "PAYMENT_NOT_FOUND": {
     "code": "PAYMENT_NOT_FOUND",
     "status": 404,
@@ -124,7 +125,24 @@
     "title": "Atualizacao concorrente",
     "detail": "O pagamento foi alterado por outro processo. Tente novamente."
   },
-
+  "PAYMENT_OUTCOME_UNKNOWN": {
+    "code": "PAYMENT_OUTCOME_UNKNOWN",
+    "status": 409,
+    "title": "Resultado em apuracao",
+    "detail": "O pagamento ja foi enviado ao gateway e o resultado ainda nao e conhecido. Tente novamente em instantes."
+  },
+  "PAYMENT_OPERATION_IN_PROGRESS": {
+    "code": "PAYMENT_OPERATION_IN_PROGRESS",
+    "status": 409,
+    "title": "Operacao em andamento",
+    "detail": "Ja existe uma operacao em andamento para este pagamento. Tente novamente em instantes."
+  },
+  "PAYMENT_SIMULATION_DISABLED": {
+    "code": "PAYMENT_SIMULATION_DISABLED",
+    "status": 422,
+    "title": "Simulacao desabilitada",
+    "detail": "O campo simulate so e aceito com GATEWAY_SIMULATION_ENABLED=true (ambiente de testes)."
+  },
   "GATEWAY_UNAVAILABLE": {
     "code": "GATEWAY_UNAVAILABLE",
     "status": 502,
@@ -137,7 +155,6 @@
     "title": "Gateway recusou a operacao",
     "detail": "O gateway de pagamento recusou a operacao."
   },
-
   "WEBHOOK_INVALID_SIGNATURE": {
     "code": "WEBHOOK_INVALID_SIGNATURE",
     "status": 401,

@@ -11,7 +11,12 @@ const AppDataSource = new DataSource({
   username: Config.postgres.user,
   password: Config.postgres.password,
   database: Config.postgres.database,
-  ssl: Config.postgres.ssl ? { rejectUnauthorized: false } : false,
+  ssl: Config.postgres.ssl
+    ? {
+        rejectUnauthorized: Config.postgres.sslRejectUnauthorized,
+        ...(Config.postgres.sslCa && { ca: Config.postgres.sslCa }),
+      }
+    : false,
   logging: Config.postgres.logging,
   synchronize: false,
   uuidExtension: 'pgcrypto',

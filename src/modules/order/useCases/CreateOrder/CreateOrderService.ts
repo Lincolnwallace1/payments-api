@@ -8,6 +8,9 @@ import { IProductRepository } from '@modules/product/repositories/IProductReposi
 import Order from '@modules/order/infra/typeorm/entities/Order';
 import { CreateOrderSchema } from './CreateOrderSchema';
 
+// R$ 10.000.000,00 por pedido
+export const MAX_ORDER_TOTAL_CENTS = 1_000_000_000;
+
 interface IRequest {
   userId: string;
   data: z.infer<typeof CreateOrderSchema>;
@@ -43,6 +46,8 @@ class CreateOrderService {
       });
 
       const totalCents = items.reduce((sum, i) => sum + i.totalCents, 0);
+      // valores em integer (32 bits) no banco: o limite por transacao fica bem abaixo de 2^31
+      if (totalCents > MAX_ORDER_TOTAL_CENTS) throw new AppError(Errors.ORDER_TOTAL_TOO_LARGE);
       return this.orderRepository.create({ userId, totalCents, currency: 'BRL', items }, manager);
     });
   }
