@@ -16,13 +16,14 @@
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "test": "jest",
-    "test:unit": "jest tests/unit",
-    "test:integration": "jest tests/integration --runInBand",
-    "test:sandbox": "jest tests/e2e-sandbox --runInBand",
+    "test": "jest --selectProjects unit integration --runInBand",
+    "test:unit": "jest --selectProjects unit",
+    "test:integration": "jest --selectProjects integration --runInBand",
+    "test:sandbox": "jest --selectProjects sandbox --runInBand",
     "seed": "tsx --env-file-if-exists=.env src/scripts/seed.ts",
     "seed:prod": "node dist/scripts/seed.js",
-    "webhook:send": "tsx --env-file-if-exists=.env src/scripts/send-webhook.ts"
+    "webhook:send": "tsx --env-file-if-exists=.env src/scripts/send-webhook.ts",
+    "test:coverage": "jest --selectProjects unit integration --runInBand --coverage"
   },
   "repository": {
     "type": "git",

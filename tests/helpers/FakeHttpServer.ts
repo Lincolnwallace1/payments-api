@@ -13,6 +13,7 @@ type Responder = (req: IRecordedRequest) => { status: number; body?: unknown; de
 /** servidor HTTP local para simular o gateway nos testes (requisicoes reais, sem mocks de biblioteca) */
 export class FakeHttpServer {
   public readonly requests: IRecordedRequest[] = [];
+  private readonly timers = new Set<NodeJS.Timeout>();
   private responder: Responder = () => ({ status: 404, body: { error: 'endpoint_not_found' } });
   private server = http.createServer((req, res) => {
     let raw = '';
@@ -26,11 +27,13 @@ export class FakeHttpServer {
       };
       this.requests.push(recorded);
       const { status, body, delayMs = 0 } = this.responder(recorded);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        this.timers.delete(timer);
         if (res.destroyed) return;
         res.writeHead(status, { 'content-type': 'application/json' });
         res.end(body === undefined ? '' : JSON.stringify(body));
       }, delayMs);
+      this.timers.add(timer);
     });
   });
 
@@ -44,6 +47,8 @@ export class FakeHttpServer {
   }
 
   async stop(): Promise<void> {
+    this.timers.forEach(clearTimeout);
+    this.timers.clear();
     this.server.closeAllConnections();
     await new Promise<void>((resolve) => this.server.close(() => resolve()));
   }
