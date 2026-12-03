@@ -24,3 +24,10 @@ FROM (SELECT extract(epoch FROM processed_at - created_at) * 1000 AS ms FROM pay
 
 \echo '== tentativas no gateway por resultado'
 SELECT coalesce(http_status::text, error_code) AS resultado, count(*) FROM gateway_attempts GROUP BY 1 ORDER BY 2 DESC;
+
+\echo '== pagamentos com mais de uma criacao bem-sucedida no gateway (deve ser 0)'
+SELECT count(*) AS cobrados_mais_de_uma_vez FROM (
+  SELECT payment_id FROM gateway_attempts
+  WHERE operation = 'create' AND http_status BETWEEN 200 AND 299
+  GROUP BY payment_id HAVING count(*) > 1
+) t;
