@@ -6,6 +6,15 @@ import { IPublishOptions, IQueueProvider, QueueHandler, QueueName, Queues } from
 
 const ATTEMPT_HEADER = 'x-attempt';
 
+// canal fechado (reconexao/shutdown) durante o processamento: a mensagem nao confirmada sera reentregue
+const settle = (fn: () => void) => {
+  try {
+    fn();
+  } catch (err) {
+    Logger.warn('queue_settle_failed', { error: (err as Error).message });
+  }
+};
+
 interface IConsumer {
   queue: QueueName;
   handler: QueueHandler<unknown>;
@@ -27,6 +36,8 @@ class RabbitMQProvider implements IQueueProvider {
   private connected = false;
   private readonly consumers: IConsumer[] = [];
   private readonly retryQueues = new Set<string>();
+  private readonly consumerChannels: { channel: Channel; tag: string }[] = [];
+  private inflight = 0;
 
   async connect(): Promise<void> {
     if (this.connection) return;
@@ -96,7 +107,18 @@ class RabbitMQProvider implements IQueueProvider {
     return this.connected;
   }
 
-  async close(): Promise<void> {
+  /**
+   * Encerramento gracioso: para de receber mensagens e aguarda as que estao em processamento
+   * (ate `timeoutMs`). Mensagens nao confirmadas sao reentregues pelo broker.
+   */
+  async close(timeoutMs = 10_000): Promise<void> {
+    for (const { channel, tag } of this.consumerChannels.splice(0)) {
+      await channel.cancel(tag).catch(() => undefined);
+    }
+    const deadline = Date.now() + timeoutMs;
+    while (this.inflight > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+    if (this.inflight > 0) Logger.warn('queue_close_with_inflight', { inflight: this.inflight });
+
     await this.connection?.close().catch(() => undefined);
     this.connection = null;
     this.publishChannel = null;
@@ -109,19 +131,23 @@ class RabbitMQProvider implements IQueueProvider {
   ): Promise<void> {
     const ch = await model.createChannel();
     await ch.prefetch(prefetch);
-    await ch.consume(queue, async (msg) => {
+    const { consumerTag } = await ch.consume(queue, async (msg) => {
       if (!msg) return;
+      this.inflight += 1;
       try {
         const body = JSON.parse(msg.content.toString());
         const attempt = Number(msg.properties.headers?.[ATTEMPT_HEADER] ?? 1);
         await handler({ body, attempt });
-        ch.ack(msg);
+        settle(() => ch.ack(msg));
       } catch (err) {
         // o handler trata os erros esperados; aqui so chegam falhas inesperadas -> DLQ
         Logger.error('queue_handler_failed', { queue, error: (err as Error).message });
-        ch.nack(msg, false, false);
+        settle(() => ch.nack(msg, false, false));
+      } finally {
+        this.inflight -= 1;
       }
     });
+    this.consumerChannels.push({ channel: ch, tag: consumerTag });
     Logger.info('queue_consumer_started', { queue, prefetch });
   }
 
