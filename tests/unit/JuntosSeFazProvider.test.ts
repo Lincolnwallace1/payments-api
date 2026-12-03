@@ -108,16 +108,25 @@ describe('JuntosSeFazProvider', () => {
     });
   });
 
-  it('cancel e refund chamam a acao do recurso', async () => {
+  it('cancel, refund e expire chamam a acao do recurso', async () => {
     server.respond((req) => ({
       status: 200,
-      body: { id: 'payments_abc', status: req.url.endsWith('/cancel') ? 'cancelled' : 'refunded' },
+      body: {
+        id: 'payments_abc',
+        status: req.url.endsWith('/cancel')
+          ? 'cancelled'
+          : req.url.endsWith('/expire')
+            ? 'expired'
+            : 'refunded',
+      },
     }));
     expect((await provider.cancelPayment('payments_abc')).status).toBe('cancelled');
     expect((await provider.refundPayment('payments_abc')).status).toBe('refunded');
+    expect((await provider.expirePayment('payments_abc')).status).toBe('expired');
     expect(server.requests.map((r) => r.url)).toEqual([
       '/api/v1/payments/payments_abc/cancel',
       '/api/v1/payments/payments_abc/refund',
+      '/api/v1/payments/payments_abc/expire',
     ]);
   });
 });

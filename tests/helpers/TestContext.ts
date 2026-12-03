@@ -7,7 +7,7 @@ import AppContainer, { Types } from '@common/container';
 import { IQueueProvider, Queues } from '@common/providers/QueueProvider/IQueueProvider';
 import { createApp } from '@common/infra/http/app';
 import { ProcessPaymentService } from '@modules/payment/useCases/ProcessPayment';
-import type { IProcessPaymentMessage } from '@modules/payment/useCases/CreatePayment';
+import type { IProcessPaymentMessage } from '@modules/payment/domain/PaymentMessages';
 import Product from '@modules/product/infra/typeorm/entities/Product';
 import User, { UserRole } from '@modules/user/infra/typeorm/entities/User';
 import argon2 from 'argon2';
@@ -64,7 +64,10 @@ export class TestContext {
       if (req.method === 'GET') return { status: 200, body: { simulated: true, data: [], total: 0 } };
       const action = req.url.match(/\/payments\/([^/]+)\/(\w+)$/);
       if (action) {
-        const status = { cancel: 'cancelled', refund: 'refunded' }[action[2]] ?? action[2];
+        const status =
+          ({ cancel: 'cancelled', refund: 'refunded', expire: 'expired' } as Record<string, string>)[
+            action[2]
+          ] ?? action[2];
         return { status: 200, body: { id: action[1], status } };
       }
       const id = `payments_${Math.random().toString(16).slice(2, 18)}`;
@@ -75,15 +78,27 @@ export class TestContext {
     });
   }
 
-  startWorker(): void {
+  /** worker no mesmo processo; `consumers` > 1 simula varios workers consumindo a mesma fila */
+  startWorker(consumers = 1): void {
     if (this.workerStarted) return;
     this.workerStarted = true;
     const service = AppContainer.get(ProcessPaymentService);
-    void this.queue.consume<IProcessPaymentMessage>(
-      Queues.PAYMENT_PROCESS,
-      ({ body }) => service.execute(body),
-      10,
-    );
+    for (let i = 0; i < consumers; i += 1) {
+      void this.queue.consume<IProcessPaymentMessage>(
+        Queues.PAYMENT_PROCESS,
+        ({ body }) => service.execute(body),
+        10,
+      );
+    }
+  }
+
+  /** cobrancas enviadas ao gateway (POST /payments): a metrica que revela cobranca dupla */
+  gatewayCharges(): number {
+    return this.gateway.requests.filter((r) => r.method === 'POST' && r.url === '/api/v1/payments').length;
+  }
+
+  gatewayCalls(suffix: string): number {
+    return this.gateway.requests.filter((r) => r.method === 'POST' && r.url.endsWith(suffix)).length;
   }
 
   http() {

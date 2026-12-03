@@ -41,6 +41,12 @@ export class FakeHttpServer {
     this.responder = responder;
   }
 
+  /** acrescenta latencia fixa ao responder atual */
+  withLatency(delayMs: number): void {
+    const current = this.responder;
+    this.responder = (req) => ({ ...current(req), delayMs });
+  }
+
   async start(port = 0): Promise<string> {
     await new Promise<void>((resolve) => this.server.listen(port, '127.0.0.1', resolve));
     return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;

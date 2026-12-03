@@ -19,6 +19,10 @@ const defaults: Record<string, string> = {
   GATEWAY_MAX_ATTEMPTS: '3',
   GATEWAY_RETRY_BASE_DELAY_MS: '50',
   SEED_ADMIN_PASSWORD: 'Admin@12345',
+  GATEWAY_SIMULATION_ENABLED: 'true',
+  GATEWAY_CIRCUIT_FAILURE_THRESHOLD: '5',
+  GATEWAY_CIRCUIT_COOLDOWN_MS: '60000',
+  GATEWAY_HALF_OPEN_BATCH: '2',
 };
 
 for (const [key, value] of Object.entries(defaults)) process.env[key] ??= value;
