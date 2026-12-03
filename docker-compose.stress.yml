@@ -9,6 +9,8 @@ services:
       API_PORT: 3333
       JUNTOS_API_URL: http://fake-gateway:4010/api/v1
       LOGS_LEVEL: warn
+      # pool por papel: (API x 30) + (workers x 10) deve ficar abaixo de max_connections=100
+      POSTGRES_POOL_MAX: ${STRESS_API_POOL:-30}
     depends_on:
       fake-gateway:
         condition: service_started
@@ -21,4 +23,5 @@ services:
       JUNTOS_API_URL: http://fake-gateway:4010/api/v1
       GATEWAY_RATE_LIMIT_PER_MIN: 1000000
       RABBITMQ_PREFETCH: ${STRESS_PREFETCH:-50}
+      POSTGRES_POOL_MAX: ${STRESS_WORKER_POOL:-10}
       LOGS_LEVEL: warn
