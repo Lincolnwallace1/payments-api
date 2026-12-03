@@ -42,7 +42,10 @@ class RabbitMQProvider implements IQueueProvider {
           await ch.assertQueue(Queues.PAYMENT_PROCESS_DLQ, { durable: true });
           await ch.assertQueue(Queues.PAYMENT_PROCESS, {
             durable: true,
-            arguments: { 'x-dead-letter-exchange': '', 'x-dead-letter-routing-key': Queues.PAYMENT_PROCESS_DLQ },
+            arguments: {
+              'x-dead-letter-exchange': '',
+              'x-dead-letter-routing-key': Queues.PAYMENT_PROCESS_DLQ,
+            },
           });
           this.retryQueues.clear();
           this.publishChannel = ch;
@@ -63,7 +66,11 @@ class RabbitMQProvider implements IQueueProvider {
     this.connected = true;
   }
 
-  async publish<T>(queue: QueueName, body: T, { attempt = 1, delayMs = 0 }: IPublishOptions = {}): Promise<void> {
+  async publish<T>(
+    queue: QueueName,
+    body: T,
+    { attempt = 1, delayMs = 0 }: IPublishOptions = {},
+  ): Promise<void> {
     const ch = this.publishChannel;
     if (!ch) throw new Error('RabbitMQ nao conectado');
 
