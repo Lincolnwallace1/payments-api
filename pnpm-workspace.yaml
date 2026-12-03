@@ -1,0 +1,12 @@
+# somente estes pacotes podem executar scripts de instalacao (postinstall etc.)
+allowBuilds:
+  argon2: true
+  esbuild: true
+  '@scarf/scarf': false
+  '@parcel/watcher': false
+  cpu-features: false
+  ssh2: false
+  protobufjs: false
+
+# pacotes recem-publicados (< 1 dia) nao sao instalados: mitiga ataques de supply chain
+minimumReleaseAge: 1440
