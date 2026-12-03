@@ -1,0 +1,138 @@
+import amqplib, { Channel, ChannelModel, ConfirmChannel, RecoveringChannelModel } from 'amqplib';
+import { injectable } from 'inversify';
+import Config from '@config/index';
+import Logger from '@common/logs';
+import { IPublishOptions, IQueueProvider, QueueHandler, QueueName, Queues } from '../IQueueProvider';
+
+const ATTEMPT_HEADER = 'x-attempt';
+
+interface IConsumer {
+  queue: QueueName;
+  handler: QueueHandler<unknown>;
+  prefetch: number;
+}
+
+/**
+ * Topologia:
+ *   payments.process                 fila principal (DLX -> payments.process.dlq)
+ *   payments.process.retry.<ms>      filas de espera com TTL fixo, sem consumidores;
+ *                                    ao expirar, a mensagem volta para payments.process
+ *   payments.process.dlq             mensagens rejeitadas definitivamente
+ * Uma fila por nivel de atraso evita o bloqueio de cabeca de fila do TTL por mensagem.
+ */
+@injectable()
+class RabbitMQProvider implements IQueueProvider {
+  private connection: RecoveringChannelModel | null = null;
+  private publishChannel: ConfirmChannel | null = null;
+  private connected = false;
+  private readonly consumers: IConsumer[] = [];
+  private readonly retryQueues = new Set<string>();
+
+  async connect(): Promise<void> {
+    if (this.connection) return;
+
+    this.connection = await amqplib.connect(Config.rabbitmq.url, {
+      recovery: {
+        initialDelay: 500,
+        maxDelay: 10_000,
+        initialMaxRetries: 10,
+        // executado a cada (re)conexao: recria topologia, canal de publicacao e consumidores
+        setup: async (model: ChannelModel) => {
+          const ch = await model.createConfirmChannel();
+          await ch.assertQueue(Queues.PAYMENT_PROCESS_DLQ, { durable: true });
+          await ch.assertQueue(Queues.PAYMENT_PROCESS, {
+            durable: true,
+            arguments: { 'x-dead-letter-exchange': '', 'x-dead-letter-routing-key': Queues.PAYMENT_PROCESS_DLQ },
+          });
+          this.retryQueues.clear();
+          this.publishChannel = ch;
+          for (const consumer of this.consumers) await this.startConsumer(model, consumer);
+        },
+      },
+    });
+
+    this.connection.on('connect', () => {
+      this.connected = true;
+      Logger.info('rabbitmq_connected');
+    });
+    this.connection.on('disconnect', (err: Error) => {
+      this.connected = false;
+      Logger.warn('rabbitmq_disconnected', { error: err?.message });
+    });
+    this.connection.on('error', (err: Error) => Logger.error('rabbitmq_error', { error: err.message }));
+    this.connected = true;
+  }
+
+  async publish<T>(queue: QueueName, body: T, { attempt = 1, delayMs = 0 }: IPublishOptions = {}): Promise<void> {
+    const ch = this.publishChannel;
+    if (!ch) throw new Error('RabbitMQ nao conectado');
+
+    const target = delayMs > 0 ? await this.retryQueue(ch, queue, delayMs) : queue;
+    ch.sendToQueue(target, Buffer.from(JSON.stringify(body)), {
+      persistent: true,
+      contentType: 'application/json',
+      headers: { [ATTEMPT_HEADER]: attempt },
+    });
+    // confirm channel: so retorna quando o broker confirmou a gravacao
+    await ch.waitForConfirms();
+  }
+
+  async consume<T>(queue: QueueName, handler: QueueHandler<T>, prefetch: number): Promise<void> {
+    const consumer = { queue, handler: handler as QueueHandler<unknown>, prefetch };
+    this.consumers.push(consumer);
+    if (!this.connection) throw new Error('RabbitMQ nao conectado');
+    // consumidores registrados depois da conexao: inicia agora (o setup cuida das reconexoes)
+    await this.startConsumer(this.connection, consumer);
+  }
+
+  ping(): boolean {
+    return this.connected;
+  }
+
+  async close(): Promise<void> {
+    await this.connection?.close().catch(() => undefined);
+    this.connection = null;
+    this.publishChannel = null;
+    this.connected = false;
+  }
+
+  private async startConsumer(
+    model: { createChannel(): Promise<Channel> },
+    { queue, handler, prefetch }: IConsumer,
+  ): Promise<void> {
+    const ch = await model.createChannel();
+    await ch.prefetch(prefetch);
+    await ch.consume(queue, async (msg) => {
+      if (!msg) return;
+      try {
+        const body = JSON.parse(msg.content.toString());
+        const attempt = Number(msg.properties.headers?.[ATTEMPT_HEADER] ?? 1);
+        await handler({ body, attempt });
+        ch.ack(msg);
+      } catch (err) {
+        // o handler trata os erros esperados; aqui so chegam falhas inesperadas -> DLQ
+        Logger.error('queue_handler_failed', { queue, error: (err as Error).message });
+        ch.nack(msg, false, false);
+      }
+    });
+    Logger.info('queue_consumer_started', { queue, prefetch });
+  }
+
+  private async retryQueue(ch: ConfirmChannel, queue: QueueName, delayMs: number): Promise<string> {
+    const name = `${queue}.retry.${delayMs}`;
+    if (!this.retryQueues.has(name)) {
+      await ch.assertQueue(name, {
+        durable: true,
+        arguments: {
+          'x-message-ttl': delayMs,
+          'x-dead-letter-exchange': '',
+          'x-dead-letter-routing-key': queue,
+        },
+      });
+      this.retryQueues.add(name);
+    }
+    return name;
+  }
+}
+
+export default RabbitMQProvider;

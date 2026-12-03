@@ -8,10 +8,13 @@ import OrderContainer from '@modules/order/container';
 import PaymentContainer from '@modules/payment/container';
 import { IPaymentGatewayProvider } from '@common/providers/PaymentGatewayProvider/IPaymentGatewayProvider';
 import JuntosSeFazProvider from '@common/providers/PaymentGatewayProvider/implementation/JuntosSeFazProvider';
+import { IQueueProvider } from '@common/providers/QueueProvider/IQueueProvider';
+import RabbitMQProvider from '@common/providers/QueueProvider/implementation/RabbitMQProvider';
 import Types from './types';
 
 const ProviderModule = new ContainerModule(({ bind }) => {
   bind<IDatabaseProvider>(Types.DatabaseProvider).to(DatabaseProvider).inSingletonScope();
+  bind<IQueueProvider>(Types.QueueProvider).to(RabbitMQProvider).inSingletonScope();
   bind<IPaymentGatewayProvider>(Types.PaymentGatewayProvider).to(JuntosSeFazProvider).inSingletonScope();
 });
 
