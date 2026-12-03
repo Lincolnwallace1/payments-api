@@ -7,6 +7,7 @@ import { AppError, Errors } from '@common/errors';
 import RequestContextMiddleware from './middlewares/RequestContextMiddleware';
 import ExceptionMiddleware from './middlewares/ExceptionMiddleware';
 import RoutesV1 from './routes/v1';
+import { DocsRouter } from '@docs/index';
 
 export const createApp = (): Express => {
   const app = express();
@@ -26,6 +27,7 @@ export const createApp = (): Express => {
     }),
   );
 
+  if (Config.swagger.enabled) app.use('/api/v1', DocsRouter);
   app.use('/api/v1', RoutesV1);
 
   app.use((_req, _res, next) => next(new AppError(Errors.ROUTE_NOT_FOUND)));
