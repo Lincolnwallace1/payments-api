@@ -17,7 +17,7 @@ const AppDataSource = new DataSource({
   uuidExtension: 'pgcrypto',
   entities: Entities,
   migrations: Migrations,
-  extra: { max: 20 },
+  extra: { max: Config.postgres.poolMax },
 });
 
 export default AppDataSource;

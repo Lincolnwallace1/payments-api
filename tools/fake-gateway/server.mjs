@@ -46,7 +46,7 @@ http
           return send(res, 500, { error: 'request_error' });
         }
         const path = url.pathname.replace(/^\/api\/v1/, '');
-        let body = {};
+        let body;
         try {
           body = raw ? JSON.parse(raw) : {};
         } catch {

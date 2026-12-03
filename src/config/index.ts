@@ -15,6 +15,7 @@ const parsed = ConfigSchema.safeParse({
     database: env.POSTGRES_DATABASE,
     logging: env.POSTGRES_LOGGING,
     ssl: env.POSTGRES_SSL,
+    poolMax: env.POSTGRES_POOL_MAX,
   },
   rabbitmq: { url: env.RABBITMQ_URL, prefetch: env.RABBITMQ_PREFETCH },
   auth: { jwtSecret: env.AUTH_JWT_SECRET, jwtExp: env.AUTH_JWT_EXP },

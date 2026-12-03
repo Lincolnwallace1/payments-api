@@ -27,6 +27,8 @@ const ConfigSchema = z.object({
     database: z.string().min(1),
     logging: bool,
     ssl: bool,
+    // conexoes por processo: (replicas da API + workers) x poolMax deve ficar abaixo do max_connections do Postgres
+    poolMax: int(10),
   }),
   rabbitmq: z.object({
     url: z.string().startsWith('amqp'),

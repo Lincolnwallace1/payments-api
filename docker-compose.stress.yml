@@ -1,0 +1,24 @@
+# Override para testes de estresse: API e workers usam o gateway falso (sem o limite de 120 req/min do sandbox)
+#   docker compose -f docker-compose.yml -f docker-compose.stress.yml --profile stress up -d --build --scale worker=3
+services:
+  api:
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      API_PORT: 3333
+      JUNTOS_API_URL: http://fake-gateway:4010/api/v1
+      LOGS_LEVEL: warn
+    depends_on:
+      fake-gateway:
+        condition: service_started
+
+  worker:
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      JUNTOS_API_URL: http://fake-gateway:4010/api/v1
+      GATEWAY_RATE_LIMIT_PER_MIN: 1000000
+      RABBITMQ_PREFETCH: ${STRESS_PREFETCH:-50}
+      LOGS_LEVEL: warn

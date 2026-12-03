@@ -5,6 +5,10 @@ import Logger from '@common/logs';
 import { IPublishOptions, IQueueProvider, QueueHandler, QueueName, Queues } from '../IQueueProvider';
 
 const ATTEMPT_HEADER = 'x-attempt';
+const HANDLER_RETRIES_HEADER = 'x-handler-retries';
+// falhas de infraestrutura no handler (ex.: banco sem conexoes) sao retentadas antes de ir para a DLQ
+const MAX_HANDLER_RETRIES = 5;
+const HANDLER_RETRY_BASE_MS = 1000;
 
 // canal fechado (reconexao/shutdown) durante o processamento: a mensagem nao confirmada sera reentregue
 const settle = (fn: () => void) => {
@@ -82,15 +86,15 @@ class RabbitMQProvider implements IQueueProvider {
     body: T,
     { attempt = 1, delayMs = 0 }: IPublishOptions = {},
   ): Promise<void> {
+    await this.send(queue, Buffer.from(JSON.stringify(body)), { [ATTEMPT_HEADER]: attempt }, delayMs);
+  }
+
+  private async send(queue: QueueName, content: Buffer, headers: Record<string, unknown>, delayMs: number) {
     const ch = this.publishChannel;
     if (!ch) throw new Error('RabbitMQ nao conectado');
 
     const target = delayMs > 0 ? await this.retryQueue(ch, queue, delayMs) : queue;
-    ch.sendToQueue(target, Buffer.from(JSON.stringify(body)), {
-      persistent: true,
-      contentType: 'application/json',
-      headers: { [ATTEMPT_HEADER]: attempt },
-    });
+    ch.sendToQueue(target, content, { persistent: true, contentType: 'application/json', headers });
     // confirm channel: so retorna quando o broker confirmou a gravacao
     await ch.waitForConfirms();
   }
@@ -134,14 +138,44 @@ class RabbitMQProvider implements IQueueProvider {
     const { consumerTag } = await ch.consume(queue, async (msg) => {
       if (!msg) return;
       this.inflight += 1;
+      const headers = msg.properties.headers ?? {};
+      let body: unknown;
       try {
-        const body = JSON.parse(msg.content.toString());
-        const attempt = Number(msg.properties.headers?.[ATTEMPT_HEADER] ?? 1);
-        await handler({ body, attempt });
+        body = JSON.parse(msg.content.toString());
+      } catch {
+        // mensagem malformada nunca sera processada: direto para a DLQ
+        Logger.error('queue_poison_message', { queue });
+        settle(() => ch.nack(msg, false, false));
+        this.inflight -= 1;
+        return;
+      }
+
+      try {
+        await handler({ body, attempt: Number(headers[ATTEMPT_HEADER] ?? 1) });
         settle(() => ch.ack(msg));
       } catch (err) {
-        // o handler trata os erros esperados; aqui so chegam falhas inesperadas -> DLQ
-        Logger.error('queue_handler_failed', { queue, error: (err as Error).message });
+        // o handler trata os erros de negocio/gateway; aqui chegam falhas de infraestrutura
+        // (banco indisponivel, pool esgotado...): retenta com backoff e so depois envia para a DLQ
+        const retries = Number(headers[HANDLER_RETRIES_HEADER] ?? 0);
+        const error = (err as Error).message;
+        if (retries < MAX_HANDLER_RETRIES) {
+          const delayMs = HANDLER_RETRY_BASE_MS * 2 ** retries;
+          try {
+            await this.send(
+              queue,
+              msg.content,
+              { ...headers, [HANDLER_RETRIES_HEADER]: retries + 1 },
+              delayMs,
+            );
+            Logger.warn('queue_handler_retry', { queue, retries: retries + 1, delayMs, error });
+            settle(() => ch.ack(msg));
+          } catch {
+            // sem conseguir republicar: devolve para a fila (sera reentregue)
+            settle(() => ch.nack(msg, false, true));
+          }
+          return;
+        }
+        Logger.error('queue_handler_failed', { queue, retries, error });
         settle(() => ch.nack(msg, false, false));
       } finally {
         this.inflight -= 1;
