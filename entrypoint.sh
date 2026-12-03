@@ -2,9 +2,10 @@
 set -eu
 
 # uso: entrypoint.sh api | worker | migrate | seed
+# as migrations rodam em uma etapa unica (servico `migrate` no Compose), nunca na inicializacao de
+# cada replica da API, para evitar corrida entre containers subindo juntos
 case "${1:-api}" in
   api)
-    node node_modules/typeorm/cli.js -d dist/common/infra/typeorm/index.js migration:run
     exec node dist/common/infra/http/index.js
     ;;
   worker)

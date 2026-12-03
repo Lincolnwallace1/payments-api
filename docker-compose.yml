@@ -42,9 +42,20 @@ services:
       timeout: 5s
       retries: 10
 
+  # etapa unica de migrations: API e worker so sobem depois que ela termina com sucesso
+  migrate:
+    <<: *app
+    command: ['migrate']
+    restart: 'no'
+
   api:
     <<: *app
     command: ['api']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
     ports:
       - '${API_HOST_PORT:-3333}:3333'
     environment:
@@ -61,8 +72,12 @@ services:
   worker:
     <<: *app
     command: ['worker']
+    # tempo para terminar as mensagens em andamento (timeout do gateway + gravacao) antes do SIGKILL
+    stop_grace_period: 40s
     depends_on:
-      api:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
         condition: service_healthy
 
   # gateway falso para testes de estresse (docker compose --profile stress ...)
