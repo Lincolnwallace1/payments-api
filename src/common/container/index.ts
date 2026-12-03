@@ -4,6 +4,7 @@ import { IDatabaseProvider } from '@common/providers/DatabaseProvider/IDatabaseP
 import DatabaseProvider from '@common/providers/DatabaseProvider/DatabaseProvider';
 import UserContainer from '@modules/user/container';
 import ProductContainer from '@modules/product/container';
+import OrderContainer from '@modules/order/container';
 import Types from './types';
 
 const ProviderModule = new ContainerModule(({ bind }) => {
@@ -12,7 +13,7 @@ const ProviderModule = new ContainerModule(({ bind }) => {
 
 // autobind: services (@injectable) sao resolvidos direto pela propria classe, sem binding explicito
 const AppContainer = new Container({ autobind: true });
-AppContainer.load(ProviderModule, UserContainer, ProductContainer);
+AppContainer.load(ProviderModule, UserContainer, ProductContainer, OrderContainer);
 
 export { Types };
 export default AppContainer;

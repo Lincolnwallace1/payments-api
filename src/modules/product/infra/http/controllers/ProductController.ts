@@ -1,16 +1,12 @@
 import { Request, Response } from 'express';
 import AppContainer from '@common/container';
-import { ParseZodValidationError } from '@common/errors';
+import { parse } from '@common/infra/http/helpers/parse';
+import { IdParamSchema } from '@common/infra/http/helpers/IdParamSchema';
 import { toProductResponse } from '@modules/product/ProductMapper';
 import { CreateProductSchema, CreateProductService } from '@modules/product/useCases/CreateProduct';
-import { ProductIdSchema, UpdateProductSchema, UpdateProductService } from '@modules/product/useCases/UpdateProduct';
+import { UpdateProductSchema, UpdateProductService } from '@modules/product/useCases/UpdateProduct';
 import { ListProductsSchema, ListProductsService } from '@modules/product/useCases/ListProducts';
 import { GetProductService } from '@modules/product/useCases/GetProduct';
-
-const parse = <T>(promise: Promise<T>) =>
-  promise.catch((err) => {
-    throw ParseZodValidationError(err);
-  });
 
 class ProductController {
   async list(req: Request, res: Response) {
@@ -20,7 +16,7 @@ class ProductController {
   }
 
   async get(req: Request, res: Response) {
-    const { id } = await parse(ProductIdSchema.parseAsync(req.params));
+    const { id } = await parse(IdParamSchema.parseAsync(req.params));
     const product = await AppContainer.get(GetProductService).execute({ id });
     res.json(toProductResponse(product));
   }
@@ -32,7 +28,7 @@ class ProductController {
   }
 
   async update(req: Request, res: Response) {
-    const { id } = await parse(ProductIdSchema.parseAsync(req.params));
+    const { id } = await parse(IdParamSchema.parseAsync(req.params));
     const data = await parse(UpdateProductSchema.parseAsync(req.body));
     const product = await AppContainer.get(UpdateProductService).execute({ id, data });
     res.json(toProductResponse(product));
