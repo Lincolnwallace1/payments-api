@@ -36,6 +36,7 @@ module.exports = {
       ...base,
       displayName: 'sandbox',
       testMatch: ['<rootDir>/tests/e2e-sandbox/**/*.test.ts'],
+      setupFiles: ['<rootDir>/tests/helpers/loadDotEnv.ts', '<rootDir>/tests/helpers/setupEnv.ts'],
       testTimeout: 30000,
     },
   ],
