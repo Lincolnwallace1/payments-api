@@ -1,5 +1,19 @@
 name: payments-api
 
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: 5432
+    RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -27,6 +41,43 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  api:
+    <<: *app
+    command: ['api']
+    ports:
+      - '${API_HOST_PORT:-3333}:3333'
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      API_PORT: 3333
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3333/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    <<: *app
+    command: ['worker']
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # gateway falso para testes de estresse (docker compose --profile stress ...)
+  fake-gateway:
+    image: node:26.14.0-slim
+    profiles: ['stress']
+    command: ['node', '/app/server.mjs']
+    volumes:
+      - ./tools/fake-gateway:/app:ro
+    environment:
+      FAKE_LATENCY_MIN_MS: ${FAKE_LATENCY_MIN_MS:-50}
+      FAKE_LATENCY_MAX_MS: ${FAKE_LATENCY_MAX_MS:-300}
+      FAKE_ERROR_RATE: ${FAKE_ERROR_RATE:-0}
+    ports:
+      - '4010:4010'
 
 volumes:
   pgdata:
