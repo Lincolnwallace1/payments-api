@@ -44,7 +44,9 @@ class GatewayHealthService {
   }
 
   private update(health: IGatewayHealth): void {
-    if (this.last && this.last.healthy !== health.healthy) {
+    // loga apenas mudancas de estado (inclusive a primeira queda detectada)
+    const changed = this.last ? this.last.healthy !== health.healthy : !health.healthy;
+    if (changed) {
       Logger[health.healthy ? 'info' : 'error'](health.healthy ? 'gateway_up' : 'gateway_down', {
         provider: this.gateway.name,
         error: health.error,

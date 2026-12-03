@@ -83,5 +83,7 @@ export interface IPaymentRepository {
   ): Promise<Payment | null>;
   update(id: string, patch: IPaymentPatch): Promise<void>;
   addAttempt(data: IGatewayAttemptDTO): Promise<void>;
+  // pagamentos parados em created/processing (exclui os estacionados aguardando o gateway)
   findStuck(statuses: PaymentStatus[], olderThan: Date, limit: number): Promise<Payment[]>;
+  findParked(limit: number): Promise<Payment[]>;
 }

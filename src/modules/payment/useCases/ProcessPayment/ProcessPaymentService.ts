@@ -5,6 +5,7 @@ import Logger from '@common/logs';
 import { AppError } from '@common/errors';
 import TokenBucket from '@common/utils/TokenBucket';
 import GatewayError from '@common/providers/PaymentGatewayProvider/GatewayError';
+import GatewayHealthService from '@common/providers/PaymentGatewayProvider/GatewayHealthService';
 import {
   GatewayPaymentStatus,
   IGatewayCallInfo,
@@ -13,7 +14,12 @@ import {
 import { IQueueProvider, Queues } from '@common/providers/QueueProvider/IQueueProvider';
 import { IPaymentRepository } from '@modules/payment/repositories/IPaymentRepository';
 import PaymentTransitionService from '@modules/payment/services/PaymentTransitionService';
-import { GatewayOperation, PaymentEventSource, PaymentStatus } from '@modules/payment/domain/PaymentStatus';
+import {
+  GatewayOperation,
+  PARKED_FAILURE_CODE,
+  PaymentEventSource,
+  PaymentStatus,
+} from '@modules/payment/domain/PaymentStatus';
 import Payment from '@modules/payment/infra/typeorm/entities/Payment';
 import type { IProcessPaymentMessage } from '../CreatePayment';
 
@@ -37,6 +43,7 @@ class ProcessPaymentService {
     @inject(Types.PaymentGatewayProvider) private readonly gateway: IPaymentGatewayProvider,
     @inject(Types.QueueProvider) private readonly queue: IQueueProvider,
     @inject(PaymentTransitionService) private readonly transition: PaymentTransitionService,
+    @inject(GatewayHealthService) private readonly gatewayHealth: GatewayHealthService,
   ) {}
 
   public async execute({ paymentId }: IProcessPaymentMessage): Promise<void> {
@@ -48,6 +55,16 @@ class ProcessPaymentService {
     // consumidor idempotente: mensagens duplicadas ou atrasadas sao descartadas
     if (payment.status !== PaymentStatus.CREATED) {
       Logger.info('payment_process_skipped', { paymentId, status: payment.status });
+      return;
+    }
+
+    // circuito aberto: nao gasta tentativa nem rate limit; estaciona ate o gateway voltar
+    if (this.gatewayHealth.isDown()) {
+      await this.paymentRepository.update(payment.id, {
+        failureCode: PARKED_FAILURE_CODE,
+        failureMessage: 'Gateway indisponivel: aguardando recuperacao',
+      });
+      Logger.warn('payment_parked', { paymentId, reason: 'circuit_open' });
       return;
     }
 
@@ -73,6 +90,7 @@ class ProcessPaymentService {
         metadata: { orderId: payment.orderId },
       });
       await this.recordAttempt(payment.id, attempt, result.call, null);
+      this.gatewayHealth.markUp(result.call.durationMs);
 
       const to = STATUS_FROM_GATEWAY[result.status] ?? PaymentStatus.PENDING;
       await this.safeTransition(
@@ -97,6 +115,8 @@ class ProcessPaymentService {
     } catch (err) {
       if (!(err instanceof GatewayError)) throw err;
       await this.recordAttempt(payment.id, attempt, err.call, err.code);
+      // gateway respondeu (mesmo recusando): esta no ar
+      if (err.kind === 'rejected') this.gatewayHealth.markUp(err.call.durationMs);
       await this.handleGatewayError(processing, attempt, err);
     }
   }
@@ -119,32 +139,46 @@ class ProcessPaymentService {
       return;
     }
 
-    const failureCode =
-      err.kind === 'unavailable'
-        ? 'GATEWAY_UNAVAILABLE'
-        : err.retryable
-          ? 'GATEWAY_RETRIES_EXHAUSTED'
-          : 'GATEWAY_REJECTED';
-    if (err.kind === 'unavailable') {
-      // credencial/configuracao: precisa de intervencao humana
-      Logger.error('gateway_unavailable_alert', {
-        paymentId: payment.id,
-        code: err.code,
-        httpStatus: err.call.httpStatus,
-      });
+    // dados recusados pelo gateway (400/422...): falha definitiva, repetir nao adianta
+    if (err.kind === 'rejected') {
+      await this.safeTransition(
+        payment,
+        PaymentStatus.FAILED,
+        {
+          source: PaymentEventSource.WORKER,
+          reason: 'GATEWAY_REJECTED',
+          payload: { code: err.code, httpStatus: err.call.httpStatus },
+        },
+        {
+          failureCode: 'GATEWAY_REJECTED',
+          failureMessage: `${err.code} (HTTP ${err.call.httpStatus ?? 'n/a'})`,
+          processedAt: new Date(),
+        },
+      );
+      return;
     }
+
+    // gateway fora do ar (401/503 ou tentativas esgotadas): abre o circuito e estaciona o pagamento.
+    // O job de recuperacao republica quando o health check do gateway voltar a ficar ok.
+    this.gatewayHealth.markDown(err.code, err.call.httpStatus);
+    Logger.error('gateway_unavailable_alert', {
+      paymentId: payment.id,
+      code: err.code,
+      httpStatus: err.call.httpStatus,
+      kind: err.kind,
+    });
     await this.safeTransition(
       payment,
-      PaymentStatus.FAILED,
+      PaymentStatus.CREATED,
       {
         source: PaymentEventSource.WORKER,
-        reason: failureCode,
-        payload: { code: err.code, httpStatus: err.call.httpStatus },
+        reason: 'parked_gateway_unavailable',
+        payload: { code: err.code, httpStatus: err.call.httpStatus, attempts: attempt },
       },
       {
-        failureCode,
+        failureCode: PARKED_FAILURE_CODE,
         failureMessage: `${err.code} (HTTP ${err.call.httpStatus ?? 'n/a'})`,
-        processedAt: new Date(),
+        attempts: 0, // novo ciclo de tentativas apos a recuperacao (historico completo em gateway_attempts)
       },
     );
   }

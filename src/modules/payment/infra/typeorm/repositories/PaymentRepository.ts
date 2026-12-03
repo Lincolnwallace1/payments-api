@@ -1,5 +1,5 @@
 import { inject, injectable } from 'inversify';
-import { Between, EntityManager, In, LessThan, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { Between, EntityManager, In, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import Types from '@common/container/types';
 import { IDatabaseProvider } from '@common/providers/DatabaseProvider/IDatabaseProvider';
 import {
@@ -130,11 +130,23 @@ class PaymentRepository implements IPaymentRepository {
   }
 
   findStuck(statuses: PaymentStatus[], olderThan: Date, limit: number): Promise<Payment[]> {
-    return this.repo().find({
-      where: { status: In(statuses), updatedAt: LessThan(olderThan) },
-      order: { updatedAt: 'ASC' },
-      take: limit,
-    });
+    return this.repo()
+      .createQueryBuilder('p')
+      .where('p.status IN (:...statuses)', { statuses })
+      .andWhere('p.updatedAt < :olderThan', { olderThan })
+      .andWhere(`NOT (p.status = 'created' AND p.failureCode IS NOT NULL)`)
+      .orderBy('p.updatedAt', 'ASC')
+      .take(limit)
+      .getMany();
+  }
+
+  findParked(limit: number): Promise<Payment[]> {
+    return this.repo()
+      .createQueryBuilder('p')
+      .where(`p.status = 'created' AND p.failureCode IS NOT NULL`)
+      .orderBy('p.updatedAt', 'ASC')
+      .take(limit)
+      .getMany();
   }
 }
 

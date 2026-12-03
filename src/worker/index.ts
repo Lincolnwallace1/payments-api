@@ -6,6 +6,7 @@ import AppContainer, { Types } from '@common/container';
 import { IQueueProvider, Queues } from '@common/providers/QueueProvider/IQueueProvider';
 import { ProcessPaymentService } from '@modules/payment/useCases/ProcessPayment';
 import { RecoverStuckPaymentsService } from '@modules/payment/useCases/RecoverStuckPayments';
+import { ReprocessParkedPaymentsService } from '@modules/payment/useCases/ReprocessParkedPayments';
 import type { IProcessPaymentMessage } from '@modules/payment/useCases/CreatePayment';
 
 const bootstrap = async () => {
@@ -25,14 +26,22 @@ const bootstrap = async () => {
     sweeper.execute().catch((err) => Logger.error('sweeper_failed', { error: err.message }));
   }, Config.worker.sweeperIntervalMs);
 
+  // job: reprocessa pagamentos estacionados quando o gateway volta a responder
+  const reprocessParked = AppContainer.get(ReprocessParkedPaymentsService);
+  const recoveryTimer = setInterval(() => {
+    reprocessParked.execute().catch((err) => Logger.error('parked_job_failed', { error: err.message }));
+  }, Config.gateway.recoveryIntervalMs);
+
   Logger.info('worker_started', {
     prefetch: Config.rabbitmq.prefetch,
     gatewayRateLimitPerMin: Config.gateway.rateLimitPerMin,
+    gatewayRecoveryIntervalMs: Config.gateway.recoveryIntervalMs,
   });
 
   const shutdown = async (signal: string) => {
     Logger.info('worker_shutdown', { signal });
     clearInterval(sweeperTimer);
+    clearInterval(recoveryTimer);
     await queue.close();
     await AppDataSource.destroy().catch(() => undefined);
     process.exit(0);

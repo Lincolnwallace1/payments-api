@@ -28,6 +28,10 @@ export enum GatewayOperation {
   REFUND = 'refund',
 }
 
+// pagamento "estacionado": status `created` com este failure_code aguarda o gateway voltar
+// (o job de recuperacao republica quando o health check do gateway volta a ficar ok)
+export const PARKED_FAILURE_CODE = 'GATEWAY_UNAVAILABLE';
+
 // estados que ocupam o pedido: no maximo um pagamento nesses estados por pedido
 export const ACTIVE_PAYMENT_STATUSES = [
   PaymentStatus.CREATED,

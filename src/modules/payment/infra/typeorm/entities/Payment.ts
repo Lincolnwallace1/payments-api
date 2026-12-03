@@ -25,6 +25,9 @@ import PaymentEvent from './PaymentEvent';
   where: `"status" IN ('created', 'processing', 'pending', 'approved')`,
 })
 @Index('idx_payments_status_created', ['status', 'createdAt'])
+@Index('idx_payments_parked', ['updatedAt'], {
+  where: `"status" = 'created' AND "failure_code" IS NOT NULL`,
+})
 @Index('idx_payments_user_created', ['userId', 'createdAt'])
 @Check('ck_payments_amount_positive', '"amount_cents" > 0')
 class Payment {
