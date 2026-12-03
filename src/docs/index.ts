@@ -8,6 +8,7 @@ import { PaymentPaths } from '@modules/payment/infra/http/docs/PaymentDocs';
 import { WebhookPaths } from '@modules/webhook/infra/http/docs/WebhookDocs';
 import { parameters, responses, schemas } from './components';
 import { HealthPaths } from './HealthDocs';
+import { OpsPaths } from './OpsDocs';
 
 export const OpenApiDocument = {
   openapi: '3.1.0',
@@ -33,7 +34,15 @@ export const OpenApiDocument = {
     { name: 'Webhooks', description: 'Notificacoes do gateway' },
     { name: 'Health', description: 'Monitoramento' },
   ],
-  paths: { ...AuthPaths, ...ProductPaths, ...OrderPaths, ...PaymentPaths, ...WebhookPaths, ...HealthPaths },
+  paths: {
+    ...AuthPaths,
+    ...ProductPaths,
+    ...OrderPaths,
+    ...PaymentPaths,
+    ...WebhookPaths,
+    ...HealthPaths,
+    ...OpsPaths,
+  },
   components: {
     securitySchemes: {
       BearerAuth: {

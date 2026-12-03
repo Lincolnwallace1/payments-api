@@ -39,7 +39,8 @@ export const PaymentPaths = {
         '**Idempotencia:** o header `Idempotency-Key` e obrigatorio. Repetir a requisicao com a mesma chave e o mesmo corpo',
         'retorna o pagamento existente (200, header `Idempotent-Replayed: true`) sem cobrar de novo.',
         '',
-        '**simulate** (opcional): o sandbox do gateway permite escolher o resultado da transacao, util para testes.',
+        '**simulate** (opcional): o sandbox do gateway permite escolher o resultado da transacao. Aceito somente com',
+        '`GATEWAY_SIMULATION_ENABLED=true` (ambiente de testes); caso contrario retorna 422.',
       ].join('\n'),
       security: BearerSecurity,
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }],
@@ -75,7 +76,10 @@ export const PaymentPaths = {
         401: { $ref: '#/components/responses/Unauthorized' },
         404: errorResponse('Pedido inexistente ou de outro usuario', ['ORDER_NOT_FOUND']),
         409: errorResponse('Conflito', ['PAYMENT_ALREADY_ACTIVE', 'PAYMENT_IDEMPOTENCY_CONFLICT']),
-        422: errorResponse('Pedido nao esta aguardando pagamento', ['ORDER_NOT_PAYABLE']),
+        422: errorResponse('Pedido nao pagavel ou simulacao desabilitada', [
+          'ORDER_NOT_PAYABLE',
+          'PAYMENT_SIMULATION_DISABLED',
+        ]),
       },
     },
     get: {
@@ -164,8 +168,13 @@ export const PaymentPaths = {
     post: {
       tags: ['Payments'],
       summary: 'Cancelar pagamento',
-      description:
-        'Permitido em `created` (cancela localmente) e `pending` (cancela no gateway). O pedido volta a aceitar pagamento.',
+      description: [
+        '- `created`, `retrying` ou `parked` **sem nenhum envio ao gateway**: cancela localmente.',
+        '- Ja enviado com resultado ainda incerto: 409 `PAYMENT_OUTCOME_UNKNOWN` (o gateway pode ter cobrado).',
+        '- `pending`: reserva `cancelling`, cancela no gateway e confirma; se o gateway falhar, a reserva e desfeita.',
+        '',
+        'O pedido volta a aceitar pagamento.',
+      ].join('\n'),
       security: BearerSecurity,
       parameters: [{ $ref: '#/components/parameters/IdPath' }],
       requestBody: actionBody,
@@ -175,6 +184,8 @@ export const PaymentPaths = {
         404: errorResponse('Pagamento inexistente ou de outro usuario', ['PAYMENT_NOT_FOUND']),
         409: errorResponse('Estado nao permite cancelamento', [
           'PAYMENT_INVALID_TRANSITION',
+          'PAYMENT_OUTCOME_UNKNOWN',
+          'PAYMENT_OPERATION_IN_PROGRESS',
           'PAYMENT_CONCURRENT_UPDATE',
         ]),
         502: errorResponse('Falha no gateway', ['GATEWAY_UNAVAILABLE', 'GATEWAY_REJECTED']),
@@ -185,7 +196,9 @@ export const PaymentPaths = {
     post: {
       tags: ['Payments'],
       summary: 'Estornar pagamento (admin)',
-      description: 'Estorno total de um pagamento `approved`. O pedido passa para `refunded`.',
+      description:
+        'Estorno total de um pagamento `approved`. O estado `refunding` e reservado antes de chamar o gateway: ' +
+        'requisicoes simultaneas recebem 409 e nunca geram dois estornos. O pedido passa para `refunded`.',
       security: BearerSecurity,
       parameters: [{ $ref: '#/components/parameters/IdPath' }],
       requestBody: actionBody,
@@ -194,7 +207,11 @@ export const PaymentPaths = {
         401: { $ref: '#/components/responses/Unauthorized' },
         403: { $ref: '#/components/responses/Forbidden' },
         404: errorResponse('Pagamento inexistente', ['PAYMENT_NOT_FOUND']),
-        409: errorResponse('Somente pagamentos aprovados', ['PAYMENT_INVALID_TRANSITION']),
+        409: errorResponse('Somente pagamentos aprovados / estorno em andamento', [
+          'PAYMENT_INVALID_TRANSITION',
+          'PAYMENT_OPERATION_IN_PROGRESS',
+          'PAYMENT_CONCURRENT_UPDATE',
+        ]),
         502: errorResponse('Falha no gateway', ['GATEWAY_UNAVAILABLE', 'GATEWAY_REJECTED']),
       },
     },

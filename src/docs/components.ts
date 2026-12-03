@@ -7,12 +7,16 @@ const cents = { type: 'integer', description: 'Valor em centavos (ex.: 4990 = R$
 const PAYMENT_STATUS = [
   'created',
   'processing',
+  'retrying',
+  'parked',
   'pending',
   'approved',
   'declined',
   'failed',
+  'cancelling',
   'cancelled',
   'expired',
+  'refunding',
   'refunded',
 ];
 
@@ -115,8 +119,10 @@ export const schemas = {
         type: 'string',
         enum: PAYMENT_STATUS,
         description:
-          'created: aceito, aguardando o worker | processing: enviado ao gateway | pending: PIX gerado, aguardando pagamento | ' +
-          'approved | declined | failed | cancelled | expired | refunded',
+          'created: aceito, ainda nao enviado ao gateway | processing: chamada ao gateway em andamento | ' +
+          'retrying: ja enviado, aguardando nova tentativa (resultado ainda incerto) | parked: gateway fora do ar, aguardando recuperacao | ' +
+          'pending: PIX gerado, aguardando pagamento | approved | declined | failed | ' +
+          'cancelling / refunding: cancelamento ou estorno em andamento no gateway | cancelled | expired | refunded',
       },
       method: { type: 'string', enum: ['pix'] },
       amountCents: { ...cents, example: 9980 },
@@ -142,12 +148,18 @@ export const schemas = {
             type: 'string',
             example: 'GATEWAY_REJECTED',
             description:
-              'GATEWAY_REJECTED | GATEWAY_FAILED | GATEWAY_UNAVAILABLE (estacionado aguardando o gateway voltar) | GATEWAY_UNAVAILABLE_TIMEOUT',
+              'GATEWAY_REJECTED | GATEWAY_FAILED | GATEWAY_RETRIES_EXHAUSTED | GATEWAY_ATTEMPTS_LIMIT | ' +
+              'GATEWAY_UNAVAILABLE (estacionado aguardando o gateway voltar) | GATEWAY_UNAVAILABLE_TIMEOUT',
           },
           message: { type: 'string' },
         },
       },
-      attempts: { type: 'integer', description: 'Tentativas de envio ao gateway no ciclo atual', example: 1 },
+      attempts: { type: 'integer', description: 'Total de envios ao gateway', example: 1 },
+      expiresAt: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'Validade do PIX (pagamentos pending vencidos sao expirados automaticamente)',
+      },
       idempotencyKey: { type: 'string', example: 'pedido-123-tentativa-1' },
       processedAt: { type: ['string', 'null'], format: 'date-time' },
       createdAt: dateTime,

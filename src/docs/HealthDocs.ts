@@ -16,6 +16,11 @@ const healthSchema = {
           properties: {
             status: { type: 'string', enum: ['up', 'down'] },
             provider: { type: 'string' },
+            circuit: {
+              type: 'string',
+              enum: ['closed', 'open', 'half_open'],
+              description: 'Estado do circuit breaker deste processo',
+            },
             latencyMs: { type: 'integer' },
             httpStatus: { type: ['integer', 'null'] },
             error: { type: ['string', 'null'] },

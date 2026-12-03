@@ -27,7 +27,10 @@ export const OrderPaths = {
         400: errorResponse('Dados invalidos', [['VALIDATION_ERROR', 'items']]),
         401: { $ref: '#/components/responses/Unauthorized' },
         404: errorResponse('Produto inexistente', ['PRODUCT_NOT_FOUND']),
-        422: errorResponse('Produto inativo', ['PRODUCT_INACTIVE']),
+        422: errorResponse('Produto inativo ou total acima do limite (R$ 10 milhoes)', [
+          'PRODUCT_INACTIVE',
+          'ORDER_TOTAL_TOO_LARGE',
+        ]),
       },
     },
     get: {
