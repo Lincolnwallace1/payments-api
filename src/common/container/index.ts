@@ -5,10 +5,13 @@ import DatabaseProvider from '@common/providers/DatabaseProvider/DatabaseProvide
 import UserContainer from '@modules/user/container';
 import ProductContainer from '@modules/product/container';
 import OrderContainer from '@modules/order/container';
+import { IPaymentGatewayProvider } from '@common/providers/PaymentGatewayProvider/IPaymentGatewayProvider';
+import JuntosSeFazProvider from '@common/providers/PaymentGatewayProvider/implementation/JuntosSeFazProvider';
 import Types from './types';
 
 const ProviderModule = new ContainerModule(({ bind }) => {
   bind<IDatabaseProvider>(Types.DatabaseProvider).to(DatabaseProvider).inSingletonScope();
+  bind<IPaymentGatewayProvider>(Types.PaymentGatewayProvider).to(JuntosSeFazProvider).inSingletonScope();
 });
 
 // autobind: services (@injectable) sao resolvidos direto pela propria classe, sem binding explicito

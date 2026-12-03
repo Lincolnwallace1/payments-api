@@ -1,0 +1,44 @@
+export type GatewayPaymentStatus =
+  | 'pending'
+  | 'approved'
+  | 'declined'
+  | 'failed'
+  | 'cancelled'
+  | 'refunded'
+  | 'expired'
+  | 'captured'
+  | 'confirmed';
+
+export type GatewaySimulation = 'pending' | 'approved' | 'declined' | 'failed';
+
+export interface ICreateGatewayPaymentInput {
+  reference: string; // nosso payment.id: permite reconciliar no gateway
+  amountCents: number;
+  currency: string;
+  method: 'pix';
+  description?: string;
+  simulate?: GatewaySimulation; // o sandbox usa o campo status do body para simular o resultado
+  metadata?: Record<string, unknown>;
+}
+
+// dados de cada chamada, persistidos em gateway_attempts
+export interface IGatewayCallInfo {
+  httpStatus: number | null;
+  durationMs: number;
+  requestBody: Record<string, unknown> | null;
+  responseBody: Record<string, unknown> | null;
+}
+
+export interface IGatewayPayment {
+  gatewayPaymentId: string;
+  status: GatewayPaymentStatus;
+  pixCode: string | null;
+  call: IGatewayCallInfo;
+}
+
+export interface IPaymentGatewayProvider {
+  readonly name: string;
+  createPayment(input: ICreateGatewayPaymentInput): Promise<IGatewayPayment>;
+  cancelPayment(gatewayPaymentId: string): Promise<IGatewayPayment>;
+  refundPayment(gatewayPaymentId: string): Promise<IGatewayPayment>;
+}
