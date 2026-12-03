@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { inject, injectable } from 'inversify';
+import { EntityManager } from 'typeorm';
+import Config from '@config/index';
 import Types from '@common/container/types';
 import Logger from '@common/logs';
 import { AppError, Errors } from '@common/errors';
@@ -11,6 +13,7 @@ import { IOrderRepository } from '@modules/order/repositories/IOrderRepository';
 import { OrderStatus } from '@modules/order/infra/typeorm/entities/Order';
 import { IPaymentRepository } from '@modules/payment/repositories/IPaymentRepository';
 import { PaymentEventSource } from '@modules/payment/domain/PaymentStatus';
+import { IProcessPaymentMessage } from '@modules/payment/domain/PaymentMessages';
 import Payment from '@modules/payment/infra/typeorm/entities/Payment';
 import { CreatePaymentSchema } from './CreatePaymentSchema';
 
@@ -18,15 +21,12 @@ interface IRequest {
   userId: string;
   idempotencyKey: string;
   data: z.infer<typeof CreatePaymentSchema>;
+  requestId?: string;
 }
 
 export interface ICreatePaymentResult {
   payment: Payment;
   replayed: boolean; // true quando a mesma Idempotency-Key ja tinha sido processada
-}
-
-export interface IProcessPaymentMessage {
-  paymentId: string;
 }
 
 @injectable()
@@ -38,7 +38,11 @@ class CreatePaymentService {
     @inject(Types.QueueProvider) private readonly queue: IQueueProvider,
   ) {}
 
-  public async execute({ userId, idempotencyKey, data }: IRequest): Promise<ICreatePaymentResult> {
+  public async execute({ userId, idempotencyKey, data, requestId }: IRequest): Promise<ICreatePaymentResult> {
+    // o sandbox deixa o cliente escolher o resultado: so com a simulacao habilitada explicitamente
+    if (data.simulate && !Config.gateway.simulationEnabled)
+      throw new AppError(Errors.PAYMENT_SIMULATION_DISABLED);
+
     const requestHash = createHash('sha256')
       .update(JSON.stringify([data.orderId, data.method, data.simulate ?? null]))
       .digest('hex');
@@ -46,15 +50,21 @@ class CreatePaymentService {
     const existing = await this.replay(userId, idempotencyKey, requestHash);
     if (existing) return existing;
 
-    let payment: Payment;
+    let outcome: ICreatePaymentResult;
     try {
-      payment = await this.db.transaction(async (manager) => {
-        // lock no pedido: pedidos simultaneos para o mesmo pedido sao serializados
+      outcome = await this.db.transaction(async (manager) => {
+        // lock no pedido: requisicoes simultaneas para o mesmo pedido sao serializadas
         const order = await this.orderRepository.findById(data.orderId, { manager, lock: true });
         if (!order || order.userId !== userId) throw new AppError(Errors.ORDER_NOT_FOUND);
+
+        // confere a chave de novo ja com o lock: uma requisicao concorrente com a mesma chave pode ter
+        // acabado de criar o pagamento (a resposta nao depende de qual indice unico o banco aponta)
+        const replayed = await this.replay(userId, idempotencyKey, requestHash, manager);
+        if (replayed) return replayed;
+
         if (order.status !== OrderStatus.PENDING_PAYMENT) throw new AppError(Errors.ORDER_NOT_PAYABLE);
 
-        return this.paymentRepository.create(
+        const payment = await this.paymentRepository.create(
           {
             orderId: order.id,
             userId,
@@ -65,12 +75,16 @@ class CreatePaymentService {
             requestHash,
             metadata: data.simulate ? { simulate: data.simulate } : {},
           },
-          { source: PaymentEventSource.API, reason: 'payment_requested' },
+          {
+            source: PaymentEventSource.API,
+            reason: 'payment_requested',
+            payload: requestId ? { requestId } : null,
+          },
           manager,
         );
+        return { payment, replayed: false };
       });
     } catch (err) {
-      // corrida: duas requisicoes com a mesma chave ao mesmo tempo
       if (isUniqueViolation(err, 'uq_payments_user_idempotency_key')) {
         const replayed = await this.replay(userId, idempotencyKey, requestHash);
         if (replayed) return replayed;
@@ -79,21 +93,26 @@ class CreatePaymentService {
         throw new AppError(Errors.PAYMENT_ALREADY_ACTIVE);
       throw err;
     }
+    if (outcome.replayed) return outcome;
 
     // publicado apos o commit; se falhar, o sweeper do worker republica pagamentos parados em `created`
+    const { payment } = outcome;
     await this.queue
-      .publish<IProcessPaymentMessage>(Queues.PAYMENT_PROCESS, { paymentId: payment.id })
-      .catch((err) => Logger.warn('payment_publish_failed', { paymentId: payment.id, error: err.message }));
+      .publish<IProcessPaymentMessage>(Queues.PAYMENT_PROCESS, { paymentId: payment.id }, { requestId })
+      .catch((err) =>
+        Logger.warn('payment_publish_failed', { paymentId: payment.id, requestId, error: err.message }),
+      );
 
-    return { payment, replayed: false };
+    return outcome;
   }
 
   private async replay(
     userId: string,
     key: string,
     requestHash: string,
+    manager?: EntityManager,
   ): Promise<ICreatePaymentResult | null> {
-    const existing = await this.paymentRepository.findByIdempotencyKey(userId, key);
+    const existing = await this.paymentRepository.findByIdempotencyKey(userId, key, manager);
     if (!existing) return null;
     if (existing.requestHash !== requestHash) throw new AppError(Errors.PAYMENT_IDEMPOTENCY_CONFLICT);
     return { payment: existing, replayed: true };

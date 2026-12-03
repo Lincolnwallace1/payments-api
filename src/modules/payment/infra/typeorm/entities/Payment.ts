@@ -22,12 +22,12 @@ import PaymentEvent from './PaymentEvent';
 @Index('uq_payments_gateway_payment_id', ['gatewayPaymentId'], { unique: true })
 @Index('uq_payments_active_per_order', ['orderId'], {
   unique: true,
-  where: `"status" IN ('created', 'processing', 'pending', 'approved')`,
+  where: `"status" IN ('created', 'processing', 'retrying', 'parked', 'pending', 'cancelling', 'approved', 'refunding')`,
 })
 @Index('idx_payments_status_created', ['status', 'createdAt'])
-@Index('idx_payments_parked', ['updatedAt'], {
-  where: `"status" = 'created' AND "failure_code" IS NOT NULL`,
-})
+// jobs de recuperacao: pagamentos parados ha mais de X por status
+@Index('idx_payments_status_updated', ['status', 'updatedAt'])
+@Index('idx_payments_pending_expires', ['expiresAt'], { where: `"status" = 'pending'` })
 @Index('idx_payments_user_created', ['userId', 'createdAt'])
 @Check('ck_payments_amount_positive', '"amount_cents" > 0')
 class Payment {
@@ -82,8 +82,17 @@ class Payment {
   @Column({ name: 'failure_message', type: 'text', nullable: true })
   failureMessage: string | null;
 
+  // total de envios ao gateway (nunca e zerado)
   @Column({ type: 'integer', default: 0 })
   attempts: number;
+
+  // falhas transitorias consecutivas no ciclo atual (zerado quando o pagamento sai de parked)
+  @Column({ name: 'retry_count', type: 'integer', default: 0 })
+  retryCount: number;
+
+  // validade do PIX: pagamentos pending vencidos sao expirados por um job
+  @Column({ name: 'expires_at', type: 'timestamptz', nullable: true })
+  expiresAt: Date | null;
 
   @VersionColumn({ type: 'integer', default: 1 })
   version: number;

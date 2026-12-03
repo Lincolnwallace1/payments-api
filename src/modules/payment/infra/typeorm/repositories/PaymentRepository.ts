@@ -1,5 +1,5 @@
 import { inject, injectable } from 'inversify';
-import { Between, EntityManager, In, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { Between, EntityManager, In, LessThan, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import Types from '@common/container/types';
 import { IDatabaseProvider } from '@common/providers/DatabaseProvider/IDatabaseProvider';
 import {
@@ -9,8 +9,9 @@ import {
   IPaymentEventDTO,
   IPaymentPatch,
   IPaymentRepository,
+  IPaymentStatusStats,
 } from '@modules/payment/repositories/IPaymentRepository';
-import { PaymentStatus } from '@modules/payment/domain/PaymentStatus';
+import { GatewayOperation, PaymentStatus } from '@modules/payment/domain/PaymentStatus';
 import Payment from '../entities/Payment';
 import PaymentEvent from '../entities/PaymentEvent';
 import GatewayAttempt from '../entities/GatewayAttempt';
@@ -21,6 +22,10 @@ class PaymentRepository implements IPaymentRepository {
 
   private repo(manager?: EntityManager) {
     return this.db.getRepository(Payment, manager);
+  }
+
+  private attempts(manager?: EntityManager) {
+    return this.db.getRepository(GatewayAttempt, manager);
   }
 
   async create(data: ICreatePaymentDTO, event: IPaymentEventDTO, manager?: EntityManager): Promise<Payment> {
@@ -40,12 +45,16 @@ class PaymentRepository implements IPaymentRepository {
     return this.repo(manager).findOne({ where: { id } });
   }
 
-  findByGatewayId(gatewayPaymentId: string): Promise<Payment | null> {
-    return this.repo().findOne({ where: { gatewayPaymentId } });
+  findByGatewayId(gatewayPaymentId: string, manager?: EntityManager): Promise<Payment | null> {
+    return this.repo(manager).findOne({ where: { gatewayPaymentId } });
   }
 
-  findByIdempotencyKey(userId: string, idempotencyKey: string): Promise<Payment | null> {
-    return this.repo().findOne({ where: { userId, idempotencyKey } });
+  findByIdempotencyKey(
+    userId: string,
+    idempotencyKey: string,
+    manager?: EntityManager,
+  ): Promise<Payment | null> {
+    return this.repo(manager).findOne({ where: { userId, idempotencyKey } });
   }
 
   list({
@@ -82,7 +91,7 @@ class PaymentRepository implements IPaymentRepository {
   }
 
   listAttempts(paymentId: string): Promise<GatewayAttempt[]> {
-    return this.db.getRepository(GatewayAttempt).find({ where: { paymentId }, order: { id: 'ASC' } });
+    return this.attempts().find({ where: { paymentId }, order: { id: 'ASC' } });
   }
 
   async transition(
@@ -121,32 +130,56 @@ class PaymentRepository implements IPaymentRepository {
     });
   }
 
-  async update(id: string, patch: IPaymentPatch): Promise<void> {
-    await this.repo().update({ id }, patch);
-  }
-
   async addAttempt(data: IGatewayAttemptDTO): Promise<void> {
-    await this.db.getRepository(GatewayAttempt).insert(data);
+    await this.attempts().insert(data);
   }
 
-  findStuck(statuses: PaymentStatus[], olderThan: Date, limit: number): Promise<Payment[]> {
-    return this.repo()
-      .createQueryBuilder('p')
-      .where('p.status IN (:...statuses)', { statuses })
-      .andWhere('p.updatedAt < :olderThan', { olderThan })
-      .andWhere(`NOT (p.status = 'created' AND p.failureCode IS NOT NULL)`)
-      .orderBy('p.updatedAt', 'ASC')
-      .take(limit)
-      .getMany();
+  countAttempts(paymentId: string, operation: GatewayOperation): Promise<number> {
+    return this.attempts().count({ where: { paymentId, operation } });
   }
 
-  findParked(limit: number): Promise<Payment[]> {
-    return this.repo()
+  findSuccessfulAttempt(paymentId: string, operation: GatewayOperation): Promise<GatewayAttempt | null> {
+    return this.attempts()
+      .createQueryBuilder('a')
+      .where('a.paymentId = :paymentId AND a.operation = :operation', { paymentId, operation })
+      .andWhere('a.httpStatus BETWEEN 200 AND 299')
+      .orderBy('a.id', 'DESC')
+      .getOne();
+  }
+
+  countSuccessfulAttemptsSince(operation: GatewayOperation, since: Date): Promise<number> {
+    return this.attempts()
+      .createQueryBuilder('a')
+      .where('a.operation = :operation AND a.createdAt >= :since', { operation, since })
+      .andWhere('a.httpStatus BETWEEN 200 AND 299')
+      .getCount();
+  }
+
+  findByStatusOlderThan(statuses: PaymentStatus[], olderThan: Date, limit: number): Promise<Payment[]> {
+    return this.repo().find({
+      where: { status: In(statuses), updatedAt: LessThan(olderThan) },
+      order: { updatedAt: 'ASC' },
+      take: limit,
+    });
+  }
+
+  findExpiredPending(now: Date, limit: number): Promise<Payment[]> {
+    return this.repo().find({
+      where: { status: PaymentStatus.PENDING, expiresAt: LessThan(now) },
+      order: { expiresAt: 'ASC' },
+      take: limit,
+    });
+  }
+
+  async statsByStatus(): Promise<IPaymentStatusStats[]> {
+    const rows: { status: PaymentStatus; count: string; oldest: Date | null }[] = await this.repo()
       .createQueryBuilder('p')
-      .where(`p.status = 'created' AND p.failureCode IS NOT NULL`)
-      .orderBy('p.updatedAt', 'ASC')
-      .take(limit)
-      .getMany();
+      .select('p.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .addSelect('MIN(p.updatedAt)', 'oldest')
+      .groupBy('p.status')
+      .getRawMany();
+    return rows.map((r) => ({ status: r.status, count: Number(r.count), oldestUpdatedAt: r.oldest }));
   }
 }
 

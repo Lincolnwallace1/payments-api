@@ -5,6 +5,7 @@ import OrderRoutes from '@modules/order/infra/http/routes/OrderRoutes';
 import PaymentRoutes from '@modules/payment/infra/http/routes/PaymentRoutes';
 import WebhookRoutes from '@modules/webhook/infra/http/routes/WebhookRoutes';
 import AuthRoutes from '@modules/auth/infra/http/routes/AuthRoutes';
+import OpsRoutes from '@modules/payment/infra/http/routes/OpsRoutes';
 import { IDatabaseProvider } from '@common/providers/DatabaseProvider/IDatabaseProvider';
 import { IQueueProvider } from '@common/providers/QueueProvider/IQueueProvider';
 import GatewayHealthService from '@common/providers/PaymentGatewayProvider/GatewayHealthService';
@@ -12,9 +13,10 @@ import GatewayHealthService from '@common/providers/PaymentGatewayProvider/Gatew
 const v1 = Router();
 
 v1.get('/health', async (_req, res) => {
+  const health = AppContainer.get(GatewayHealthService);
   const [database, gateway] = await Promise.all([
     AppContainer.get<IDatabaseProvider>(Types.DatabaseProvider).ping(),
-    AppContainer.get(GatewayHealthService).check(),
+    health.check(),
   ]);
   const queue = AppContainer.get<IQueueProvider>(Types.QueueProvider).ping();
 
@@ -29,7 +31,8 @@ v1.get('/health', async (_req, res) => {
       queue: { status: queue ? 'up' : 'down' },
       gateway: {
         status: gateway.healthy ? 'up' : 'down',
-        provider: 'juntosefaz',
+        provider: health.name,
+        circuit: health.circuit().state,
         latencyMs: gateway.latencyMs,
         httpStatus: gateway.httpStatus,
         error: gateway.error,
@@ -44,5 +47,6 @@ v1.use('/products', ProductRoutes);
 v1.use('/orders', OrderRoutes);
 v1.use('/payments', PaymentRoutes);
 v1.use('/webhooks', WebhookRoutes);
+v1.use('/ops', OpsRoutes);
 
 export default v1;

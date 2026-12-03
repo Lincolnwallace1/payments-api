@@ -2,9 +2,16 @@ import amqplib, { Channel, ChannelModel, ConfirmChannel, RecoveringChannelModel 
 import { injectable } from 'inversify';
 import Config from '@config/index';
 import Logger from '@common/logs';
-import { IPublishOptions, IQueueProvider, QueueHandler, QueueName, Queues } from '../IQueueProvider';
+import {
+  IPublishOptions,
+  IQueueProvider,
+  IQueueStats,
+  QueueHandler,
+  QueueName,
+  Queues,
+} from '../IQueueProvider';
 
-const ATTEMPT_HEADER = 'x-attempt';
+const REQUEST_ID_HEADER = 'x-request-id';
 const HANDLER_RETRIES_HEADER = 'x-handler-retries';
 // falhas de infraestrutura no handler (ex.: banco sem conexoes) sao retentadas antes de ir para a DLQ
 const MAX_HANDLER_RETRIES = 5;
@@ -84,9 +91,21 @@ class RabbitMQProvider implements IQueueProvider {
   async publish<T>(
     queue: QueueName,
     body: T,
-    { attempt = 1, delayMs = 0 }: IPublishOptions = {},
+    { delayMs = 0, requestId }: IPublishOptions = {},
   ): Promise<void> {
-    await this.send(queue, Buffer.from(JSON.stringify(body)), { [ATTEMPT_HEADER]: attempt }, delayMs);
+    const headers = requestId ? { [REQUEST_ID_HEADER]: requestId } : {};
+    await this.send(queue, Buffer.from(JSON.stringify(body)), headers, delayMs);
+  }
+
+  async stats(): Promise<IQueueStats[]> {
+    const ch = this.publishChannel;
+    if (!ch) throw new Error('RabbitMQ nao conectado');
+    const result: IQueueStats[] = [];
+    for (const queue of [Queues.PAYMENT_PROCESS, Queues.PAYMENT_PROCESS_DLQ]) {
+      const { messageCount, consumerCount } = await ch.checkQueue(queue);
+      result.push({ queue, messages: messageCount, consumers: consumerCount });
+    }
+    return result;
   }
 
   private async send(queue: QueueName, content: Buffer, headers: Record<string, unknown>, delayMs: number) {
@@ -115,7 +134,7 @@ class RabbitMQProvider implements IQueueProvider {
    * Encerramento gracioso: para de receber mensagens e aguarda as que estao em processamento
    * (ate `timeoutMs`). Mensagens nao confirmadas sao reentregues pelo broker.
    */
-  async close(timeoutMs = 10_000): Promise<void> {
+  async close(timeoutMs = 25_000): Promise<void> {
     for (const { channel, tag } of this.consumerChannels.splice(0)) {
       await channel.cancel(tag).catch(() => undefined);
     }
@@ -151,7 +170,8 @@ class RabbitMQProvider implements IQueueProvider {
       }
 
       try {
-        await handler({ body, attempt: Number(headers[ATTEMPT_HEADER] ?? 1) });
+        const requestId = headers[REQUEST_ID_HEADER] as string | undefined;
+        await handler({ body, requestId });
         settle(() => ch.ack(msg));
       } catch (err) {
         // o handler trata os erros de negocio/gateway; aqui chegam falhas de infraestrutura

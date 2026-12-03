@@ -40,6 +40,8 @@ export type IPaymentPatch = Partial<
     | 'failureCode'
     | 'failureMessage'
     | 'attempts'
+    | 'retryCount'
+    | 'expiresAt'
     | 'processedAt'
   >
 >;
@@ -61,18 +63,32 @@ export interface IGatewayAttemptDTO {
   responseBody: JsonObject | null;
 }
 
+export interface IPaymentStatusStats {
+  status: PaymentStatus;
+  count: number;
+  oldestUpdatedAt: Date | null;
+}
+
+/**
+ * Nao existe escrita "solta" no pagamento: toda mudanca passa por `transition`,
+ * condicionada ao status e a versao lidos (lock otimista).
+ */
 export interface IPaymentRepository {
   create(data: ICreatePaymentDTO, event: IPaymentEventDTO, manager?: EntityManager): Promise<Payment>;
   findById(id: string, manager?: EntityManager): Promise<Payment | null>;
-  findByGatewayId(gatewayPaymentId: string): Promise<Payment | null>;
-  findByIdempotencyKey(userId: string, idempotencyKey: string): Promise<Payment | null>;
+  findByGatewayId(gatewayPaymentId: string, manager?: EntityManager): Promise<Payment | null>;
+  findByIdempotencyKey(
+    userId: string,
+    idempotencyKey: string,
+    manager?: EntityManager,
+  ): Promise<Payment | null>;
   list(filter: IListPaymentsFilter): Promise<[Payment[], number]>;
   listEvents(paymentId: string): Promise<PaymentEvent[]>;
   listAttempts(paymentId: string): Promise<GatewayAttempt[]>;
   /**
-   * Transicao atomica com lock otimista: so aplica se o pagamento ainda estiver em `from`
-   * com a mesma `version`. Grava o payment_event na mesma transacao.
-   * Retorna null se outro processo alterou o pagamento antes.
+   * Transicao atomica com lock otimista: so aplica se o pagamento ainda estiver no status e na
+   * versao lidos. Grava o payment_event na mesma transacao. Retorna null se outro processo
+   * alterou o pagamento antes.
    */
   transition(
     payment: Payment,
@@ -81,9 +97,12 @@ export interface IPaymentRepository {
     patch: IPaymentPatch,
     manager: EntityManager,
   ): Promise<Payment | null>;
-  update(id: string, patch: IPaymentPatch): Promise<void>;
   addAttempt(data: IGatewayAttemptDTO): Promise<void>;
-  // pagamentos parados em created/processing (exclui os estacionados aguardando o gateway)
-  findStuck(statuses: PaymentStatus[], olderThan: Date, limit: number): Promise<Payment[]>;
-  findParked(limit: number): Promise<Payment[]>;
+  countAttempts(paymentId: string, operation: GatewayOperation): Promise<number>;
+  // ultima chamada bem-sucedida ao gateway: permite reaplicar um resultado em vez de cobrar de novo
+  findSuccessfulAttempt(paymentId: string, operation: GatewayOperation): Promise<GatewayAttempt | null>;
+  countSuccessfulAttemptsSince(operation: GatewayOperation, since: Date): Promise<number>;
+  findByStatusOlderThan(statuses: PaymentStatus[], olderThan: Date, limit: number): Promise<Payment[]>;
+  findExpiredPending(now: Date, limit: number): Promise<Payment[]>;
+  statsByStatus(): Promise<IPaymentStatusStats[]>;
 }

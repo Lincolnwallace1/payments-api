@@ -25,6 +25,7 @@ class PaymentController {
       userId: req.auth!.userId,
       idempotencyKey,
       data,
+      requestId: req.id,
     });
     // 202: o pagamento foi aceito e sera processado de forma assincrona pelo worker
     res.setHeader('Location', `/api/v1/payments/${payment.id}`);

@@ -82,6 +82,10 @@ class JuntosSeFazProvider implements IPaymentGatewayProvider {
     return this.request(`/payments/${encodeURIComponent(gatewayPaymentId)}/refund`, {});
   }
 
+  expirePayment(gatewayPaymentId: string): Promise<IGatewayPayment> {
+    return this.request(`/payments/${encodeURIComponent(gatewayPaymentId)}/expire`, {});
+  }
+
   private async request(path: string, body: Record<string, unknown>): Promise<IGatewayPayment> {
     const start = performance.now();
     let httpStatus: number;

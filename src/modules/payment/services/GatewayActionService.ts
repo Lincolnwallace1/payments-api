@@ -10,9 +10,12 @@ import { IPaymentRepository } from '@modules/payment/repositories/IPaymentReposi
 import { GatewayOperation } from '@modules/payment/domain/PaymentStatus';
 import Payment from '@modules/payment/infra/typeorm/entities/Payment';
 
+type ActionOperation = GatewayOperation.CANCEL | GatewayOperation.REFUND | GatewayOperation.EXPIRE;
+
 /**
- * Executa uma acao sincrona no gateway (cancel/refund), registrando a tentativa.
- * Falhas viram 502: o estado local so muda depois que o gateway confirma.
+ * Executa uma acao sincrona no gateway (cancel/refund/expire), registrando cada tentativa em
+ * gateway_attempts. Falhas viram AppError 502. O registro permite ao sweeper confirmar acoes cuja
+ * gravacao local falhou (reserva presa em cancelling/refunding).
  */
 @injectable()
 class GatewayActionService {
@@ -21,17 +24,15 @@ class GatewayActionService {
     @inject(Types.PaymentGatewayProvider) private readonly gateway: IPaymentGatewayProvider,
   ) {}
 
-  public async execute(payment: Payment, operation: GatewayOperation.CANCEL | GatewayOperation.REFUND) {
+  public async execute(payment: Payment, operation: ActionOperation): Promise<IGatewayPayment> {
     const gatewayId = payment.gatewayPaymentId!;
-    const attempts = await this.paymentRepository.listAttempts(payment.id);
-    const attempt = attempts.filter((a) => a.operation === operation).length + 1;
+    const attempt = (await this.paymentRepository.countAttempts(payment.id, operation)) + 1;
 
     let result: IGatewayPayment;
     try {
-      result =
-        operation === GatewayOperation.CANCEL
-          ? await this.gateway.cancelPayment(gatewayId)
-          : await this.gateway.refundPayment(gatewayId);
+      if (operation === GatewayOperation.CANCEL) result = await this.gateway.cancelPayment(gatewayId);
+      else if (operation === GatewayOperation.REFUND) result = await this.gateway.refundPayment(gatewayId);
+      else result = await this.gateway.expirePayment(gatewayId);
     } catch (err) {
       if (!(err instanceof GatewayError)) throw err;
       await this.paymentRepository.addAttempt({

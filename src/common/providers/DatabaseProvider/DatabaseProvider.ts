@@ -13,6 +13,23 @@ class DatabaseProvider implements IDatabaseProvider {
     return AppDataSource.transaction(work);
   }
 
+  async withAdvisoryLock<T>(name: string, work: () => Promise<T>): Promise<T | null> {
+    // o lock de sessao exige a mesma conexao para obter e liberar
+    const runner = AppDataSource.createQueryRunner();
+    await runner.connect();
+    try {
+      const [{ locked }] = await runner.query('SELECT pg_try_advisory_lock(hashtext($1)) AS locked', [name]);
+      if (!locked) return null;
+      try {
+        return await work();
+      } finally {
+        await runner.query('SELECT pg_advisory_unlock(hashtext($1))', [name]);
+      }
+    } finally {
+      await runner.release();
+    }
+  }
+
   async ping(): Promise<boolean> {
     try {
       await AppDataSource.query('SELECT 1');

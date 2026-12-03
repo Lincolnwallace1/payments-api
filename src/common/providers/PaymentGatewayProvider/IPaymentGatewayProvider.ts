@@ -51,4 +51,5 @@ export interface IPaymentGatewayProvider {
   createPayment(input: ICreateGatewayPaymentInput): Promise<IGatewayPayment>;
   cancelPayment(gatewayPaymentId: string): Promise<IGatewayPayment>;
   refundPayment(gatewayPaymentId: string): Promise<IGatewayPayment>;
+  expirePayment(gatewayPaymentId: string): Promise<IGatewayPayment>;
 }
